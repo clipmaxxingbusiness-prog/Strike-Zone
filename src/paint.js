@@ -80,6 +80,14 @@ void main(){vec2 p=uv;float g=fb(p,7.),f=fb(p+.3,36.),b=fb(p+.7,3.),fine=vn(p+.1
  else if(L>27.5){vec2 q=vec2(p.x*.16+.03*gn(p,vec2(2.,5.)),p.y);float ri=sin((p.y*9.+gn(p,vec2(2.,4.))*2.6)*6.2832)*.5+.5,fi=fb(q,vec2(70.,70.));C=mix(vec3(.55,.41,.26),vec3(.73,.575,.385),ri*.4+fi*.6)*(.88+.2*g);C=mix(C,vec3(dot(C,vec3(.333))),smoothstep(.5,.75,b)*.45);H=.6+.12*ri+.22*(fi-.5);float sp=smoothstep(.0035,0.,abs(gn(p,vec2(2.,24.))-.5))*smoothstep(.5,.66,b);C*=1.-sp*.4;H-=sp*.15;Q=.08*(1.-fi);}
  else{vec2 q=p*vec2(2.,2.),z=fract(q);float e=min(min(z.x,1.-z.x),min(z.y,1.-z.y));float br=fb(vec2(p.x*.12,p.y),vec2(90.));C=vec3(.60,.61,.62)*(.90+.14*br)*(.92+.14*g);H=.70+.03*br;float se=smoothstep(.006,.002,e);H-=se*.4;C*=1.-se*.55;vec2 rv=abs(fract(q*4.+.5)-.5);float nr=smoothstep(.060,.045,length(fract(q*vec2(8.,8.))-.5))*step(e,.075);H+=nr*.22;C*=1.+.1*nr;float ch=smoothstep(.64,.70,fb(p+.3,12.));C=mix(C,vec3(.44,.36,.30),ch*.45);Q=.14*g+ch*.35;}
  o=vec4(clamp(C,0.,1.),clamp(H,0.,1.));o2=vec4(clamp(.5+Q,0.,1.),0.,0.,1.);}`;
+// One program with all the materials in it is far too much for Windows: Direct3D works on it for minutes and then gives up.
+// So every material gets a small program of its own, with only its own lines in it.
+const fitsLayer = (cond, n) => cond.split('||').some(p => p.replace(/[()]/g, '').split('&&').every(q => { const v = parseFloat(q.slice(2)); return q[1] === '<' ? n < v : n > v; }));
+function texSource(n) {
+    const T = TEXFS.split('\n'), first = T.findIndex(l => l.startsWith(' if(L')), last = T.findIndex(l => l.startsWith(' o=vec4(')), out = []; let taken = false, mine = false;
+    for (let i = first; i < last; i++) { let l = T[i]; const m = /^ (?:else )?(?:if\((.*?)\)(?=\{|plaster)|else(?=\{))/.exec(l); if (m) { mine = !taken && (m[1] === undefined || fitsLayer(m[1], n)); if (mine) { taken = true; l = l.slice(m[0].length); } } if (mine) out.push(l); }
+    return [...T.slice(0, first), ...out, ...T.slice(last)].join('\n').replace('uniform float L;', `const float L=${n}.;`);
+}
 // relief → surface direction, roughness and dark corners
 const NRMFS = `uniform sampler2DArray bakeT;uniform sampler2D srcT;uniform float L,px,k,ro;in vec2 uv;out vec4 o;
 float H(vec2 d){return textureLod(bakeT,vec3(fract(uv+d*px),L),0.).a;}
