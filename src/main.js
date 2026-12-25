@@ -9,12 +9,15 @@ function aimCamera(dt) {
     cam.x = e.x; cam.y = e.y + y + (e.lift || 0) + Math.sin(time * 9) * run * .018; cam.z = e.z; const yaw = e.yaw + (e === me ? e.punchY : 0) + rnd(-j, j), pit = clamp((me.dead && !spec ? Math.min(.35, me.deadT * .5) : e.pitch + (e === me ? e.punchP : 0)) + rnd(-j, j), -1.55, 1.55);
     cam.yaw += angDiff(yaw, cam.yaw) * snap; cam.pitch += (pit - cam.pitch) * snap; const want = scoped() ? W.scope[me.zoom - 1] : vfov(cfg.fov); cam.fov += (want - cam.fov) * (1 - Math.exp(-dt * 30)); if (Math.abs(want - cam.fov) < .002) cam.fov = want;
 }
-function frame(now) {
+// one bad frame must never stop the game: the next one is always ordered, and the first few errors go to the console
+let badFrames = 0;
+function frame(now) { requestAnimationFrame(frame); try { oneFrame(now); } catch (e) { if (badFrames++ < 5) console.error(e); } }
+function oneFrame(now) {
     const real = (now - t0) / 1000, dt = Math.min(.05, real); t0 = now; fpsN++; fpsT += real; if (fpsT > .5) { if (cfg.fps) $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; }
     if (PHONE) touchShow(); Sound.tick();
     if (G.phase === 'menu') { time += dt; menuScene(dt); R.white = 0; }
     else { if (NET.on) { if (PHONE && !paused) touchFrame(dt); netSteps(now); } else if (!paused) { const fast = me.dead && !isDM() && me.deadT > .8 && act.jump && G.phase === 'live' ? 4 : 1; if (PHONE) touchFrame(dt); for (let i = 0; i < fast; i++) update(dt); } if (G.phase === 'freeze') warmSkins(); aimCamera(dt); drawScene(); const b = me.dead ? (spec ? 0 : me.blind) : me.blind; R.white = clamp(b / 1.5, 0, 1) ** 1.5; R.studio = false; }
-    R.frame({ o: [cam.x, cam.y, cam.z], B: basis(cam.yaw, cam.pitch), fov: cam.fov }, time); if (G.phase !== 'menu' && G.phase !== 'end') drawHud(); autoQuality(real); requestAnimationFrame(frame);
+    R.frame({ o: [cam.x, cam.y, cam.z], B: basis(cam.yaw, cam.pitch), fov: cam.fov }, time); if (G.phase !== 'menu' && G.phase !== 'end') drawHud(); autoQuality(real);
 }
 // "Auto" quality: if the game stays under about 45 FPS for a while, go one step down
 const Capped = { from: null, fps: 0, stop: false, bad: false };
