@@ -17,8 +17,8 @@ const RULES = {
 };
 const MATCHES = { short: { label: 'Short', win: 4, half: 3 }, normal: { label: 'Normal', win: 7, half: 6 }, long: { label: 'Long', win: 13, half: 12 } };
 
-// deathmatch: kills to win and seconds on the clock, for teams of five and for 1 against 1
-const DEATHMATCH = { short: { goal: 25, duel: 10, time: 300 }, normal: { goal: 50, duel: 20, time: 600 }, long: { goal: 100, duel: 30, time: 900 } }, DM_WAIT = 2, DM_SAFE = 1.5;
+// kills to win and seconds on the clock: for teams (moon shots), everybody alone (deathmatch), and 1 against 1
+const DEATHMATCH = { short: { goal: 25, solo: 15, duel: 10, time: 300 }, normal: { goal: 50, solo: 30, duel: 20, time: 600 }, long: { goal: 100, solo: 50, duel: 30, time: 900 } }, DM_WAIT = 2, DM_SAFE = 1.5;
 const MODES = { bomb: 'Casual', comp: 'Competitive', dm: 'Deathmatch', ladder: 'Gun Ladder', zone: 'Hot Zone', moon: 'Moon Shots' };   // competitive: hard bots and a map nobody picked
 
 const MONEY = {
@@ -116,6 +116,7 @@ const SHOP = [
     { title: 'Rifles',   items: ['galil', 'famas', 'ak47', 'm4a4', 'm4a1s', 'sg553', 'aug', 'ssg08', 'awp', 'g3sg1', 'scar20'] },
     { title: 'Grenades', items: ['flash', 'smoke', 'he', 'molotov', 'incend', 'decoy'] },
 ];
-const ITEM = id => WEAPONS[id] || NADES[id] || GEAR[id];
+const TRAIN_ = { name: 'Train', reward: 0 };
+const ITEM = id => WEAPONS[id] || NADES[id] || GEAR[id] || (id === 'train' ? TRAIN_ : undefined);
 // where the left hand holds the long guns (distance in front of the grip, height); pistols use both hands on the grip
 const LEFT_HAND = { mac10: [.17, -.01], mp9: [.185, -.035], mp7: [.17, -.05], mp5: [.27, .01], ump45: [.24, .0], p90: [.10, -.01], bizon: [.27, -.02], nova: [.34, .0], xm1014: [.33, .0], sawedoff: [.27, .0], mag7: [.22, .0], m249: [.30, .0], negev: [.30, .0], galil: [.29, .02], famas: [.29, .01], ak47: [.28, .02], m4a4: [.27, .02], m4a1s: [.27, .02], sg553: [.27, .02], aug: [.21, -.03], ssg08: [.24, .01], awp: [.28, .0], g3sg1: [.30, .01], scar20: [.29, .01] };

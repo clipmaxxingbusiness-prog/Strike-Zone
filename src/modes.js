@@ -1,14 +1,17 @@
 // STRIKE ZONE — the modes where you come back after dying: Deathmatch, Gun Ladder, Hot Zone and Moon Shots.
 'use strict';
-const RESPAWN = { dm: 1, ladder: 1, zone: 1, moon: 1 }, MODE_ABOUT = { bomb: 'Plant or defuse the bomb. Buy better guns with the money you earn', comp: 'Hard bots and a random map. 50% more coins', dm: 'Any gun for free. You are back two seconds after dying', ladder: 'Every kill gives you the next gun. A knife kill also pulls the other player down. First to finish the knife wins', zone: 'Stand in the glowing ring to score. It moves, and nobody scores while both teams are inside', moon: 'Snipers only, high jumps, and you aim well in the air' };
+const RESPAWN = { dm: 1, ladder: 1, zone: 1, moon: 1 }, MODE_ABOUT = { bomb: 'Plant or defuse the bomb. Buy better guns with the money you earn', comp: 'Hard bots and a random map. 50% more coins', dm: 'No teams: everybody is an enemy. Any gun for free, and you are back two seconds after dying', ladder: 'Every kill gives you the next gun. A knife kill also pulls the other player down. First to finish the knife wins', zone: 'Stand in the glowing ring to score. It moves, and nobody scores while both teams are inside', moon: 'Snipers only, high jumps, and you aim well in the air' };
 const LADDER = {
     short: ['mac10', 'ump45', 'galil', 'ak47', 'ssg08', 'nova', 'deagle', 'glock', 'knife'],
     normal: ['mp9', 'mac10', 'mp5', 'p90', 'famas', 'galil', 'ak47', 'm4a4', 'aug', 'ssg08', 'awp', 'nova', 'xm1014', 'sawedoff', 'tec9', 'deagle', 'glock', 'knife'],
     long: ['mp9', 'mac10', 'mp7', 'ump45', 'mp5', 'bizon', 'p90', 'famas', 'galil', 'ak47', 'm4a4', 'm4a1s', 'sg553', 'aug', 'ssg08', 'awp', 'scar20', 'm249', 'negev', 'nova', 'xm1014', 'mag7', 'sawedoff', 'dualies', 'tec9', 'fiveseven', 'p250', 'r8', 'deagle', 'glock', 'knife'] };
 const ZONE = { short: { goal: 60, time: 480 }, normal: { goal: 120, time: 780 }, long: { goal: 200, time: 1200 } }, ZONE_R = 4.6, ZONE_STAY = 45;
 // goal and clock of a mode
-function modeRules(mode, len, duel) { const D = DEATHMATCH[len]; return mode === 'ladder' ? { goal: LADDER[len].length, time: { short: 600, normal: 900, long: 1500 }[len], len } : mode === 'zone' ? { ...ZONE[len], len } : { goal: duel ? D.duel : D.goal, time: D.time, len }; }
-function goalText(mode, len, duel) { if (!RESPAWN[mode]) return `First to ${MATCHES[len].win} rounds, sides switch after ${MATCHES[len].half}`; const r = modeRules(mode, len, duel), m = `${r.time / 60} minutes`; return mode === 'ladder' ? `${r.goal} guns to climb, ${m}` : mode === 'zone' ? `First team to ${r.goal} points, ${m}` : `First team to ${r.goal} kills, ${m}`; }
+function modeRules(mode, len, duel) { const D = DEATHMATCH[len]; return mode === 'ladder' ? { goal: LADDER[len].length, time: { short: 600, normal: 900, long: 1500 }[len], len } : mode === 'zone' ? { ...ZONE[len], len } : { goal: duel ? D.duel : mode === 'dm' ? D.solo : D.goal, time: D.time, len }; }
+function goalText(mode, len, duel) { if (!RESPAWN[mode]) return `First to ${MATCHES[len].win} rounds, sides switch after ${MATCHES[len].half}`; const r = modeRules(mode, len, duel), m = `${r.time / 60} minutes`; return mode === 'ladder' ? `${r.goal} guns to climb, ${m}` : mode === 'zone' ? `First team to ${r.goal} points, ${m}` : mode === 'dm' ? `First to ${r.goal} kills, ${m}` : `First team to ${r.goal} kills, ${m}`; }
+// deathmatch has no teams: everybody is a squad of one. G.score holds your kills and those of the best of the others
+const isFFA = () => G.mode === 'dm', ffaScore = () => { G.score = [me.kills, Math.max(0, ...ents.filter(e => e !== me).map(e => e.kills))]; }, ffaRank = () => [...ents].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+const nth = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 const isDM = () => !!RESPAWN[G.mode], isLadder = () => G.mode === 'ladder', isMoon = () => G.mode === 'moon', freeGuns = () => G.mode === 'dm' || G.mode === 'zone';
 const gravity = () => isMoon() ? 10 : 22;
 
@@ -41,5 +44,6 @@ const RINGS = {}; function zoneDraw() {
 // the line under the clock
 function modeLine() {
     if (!isDM() || G.phase !== 'live') return ''; if (isLadder()) { const L = LADDER[G.dm.len], i = me.lvl | 0, top = [...ents].sort((a, b) => (b.lvl | 0) - (a.lvl | 0))[0], nx = L[i + 1]; return `<b>${ITEM(ladderGun(me)).name}</b> ${i + 1} of ${G.dm.goal}${nx ? `, next ${ITEM(nx).name}` : ', last one'}<small>${top === me ? 'You are in front' : `${top.name} is in front, gun ${(top.lvl | 0) + 1}`}</small>`; }
+    if (isFFA()) { const L = ffaRank(), i = L.indexOf(me), o = L[0] === me ? L[1] : L[0]; return `<b>You are ${nth(i + 1)}</b>${o ? `<small>${o.name} ${i ? 'leads with' : 'is behind you with'} ${o.kills}</small>` : ''}`; }
     if (G.mode === 'zone' && G.zone) { const Z = G.zone, w = Z.own === 2 ? 'Both teams inside' : Z.own === 0 ? 'Your team holds it' : Z.own === 1 ? 'The enemy holds it' : 'Nobody inside', d = Math.round(flat(me.dead && spec ? spec : me, Z)); return `<b class="${Z.own === 0 ? 'good' : Z.own === 1 ? 'bad' : ''}">${w}</b>${inZone(me) ? '' : ` ${placeAt(Z)}, ${d} m`}<small>Moves in ${Math.max(0, Math.ceil(Z.t))} s</small>`; } return '';
 }

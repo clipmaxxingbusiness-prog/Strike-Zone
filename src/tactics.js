@@ -23,8 +23,11 @@ function findWays() {
 // rush: everybody at once. split: two sides at the same time. spread: all over the map first, decide later.
 // fake: two make noise at one site, the bomb goes to the other. mid: take the middle, then in from there
 const PLAYS = { rush: 9, split: 20, spread: 30, fake: 22, mid: 19 };
-function duty(b, kind, site, way, goAt) { b.duty = { kind, site, way }; b.way = way; b.stage = pick(STAGE[site][way]); b.goAt = goAt; b.inside = false; b.spot = null; b.legs = []; b.goalT = Math.min(b.goalT, .3); }
+function duty(b, kind, site, way, goAt) { const Q = kind === 'main' && MAP.detour && MAP.detour[site]; if (Q && plan.det && plan.det[site] && Math.random() < .5) way = Q.way; b.duty = { kind, site, way }; b.way = way; b.stage = pick(STAGE[site][way]); b.goAt = goAt; b.inside = false; b.spot = null; b.legs = []; b.via = null; b.goalT = Math.min(b.goalT, .3);
+    // some rounds the group takes the special route of the map: over the ship, across the roofs. MAP.detour = { site: { way, p, stage, legs } }
+    const D = kind === 'main' && MAP.detour && MAP.detour[site]; if (D && D.way === way && plan.det && plan.det[site]) { b.stage = [D.stage[0] + rnd(-1, 1), D.stage[1] + rnd(-1, 1)]; b.via = D; } }
 function attackPlan() {
+    plan.det = {}; for (const s of ['A', 'B']) plan.det[s] = !!(MAP.detour && MAP.detour[s]) && Math.random() < MAP.detour[s].p;
     const last = memo.sites.slice(-2); let site = Math.random() < .5 ? 'A' : 'B'; if (last.length === 2 && last[0] === last[1] && last[0] === site && Math.random() < .6) site = otherSite(site); memo.sites.push(site);
     const T = shuffled(bots.filter(b => side(b) === 'T')).sort((a, b) => (b.bomb ? 1 : 0) - (a.bomb ? 1 : 0)), n = T.length, o = otherSite(site); let play = weighted(PLAYS); if (n < 3) play = pick(['rush', 'split', 'mid']); else if (n < 4 && play === 'spread') play = 'fake';
     Object.assign(plan, { site, play, called: play !== 'spread', switched: false, heat: { A: 0, B: 0 }, show: 0, go: { rush: 0, split: rnd(15, 32), spread: rnd(27, 43), fake: rnd(23, 36), mid: rnd(20, 34) }[play] });
@@ -50,7 +53,7 @@ function nextLeg(b, rush) { while (b.legs && b.legs.length && flat(b, b.legs[0])
 function beforeGo(b, played) {
     const d = b.duty; if (!d) return null; if (played < b.slowStart && flat(b, SPAWN.T) < 9) return { x: b.x, z: b.z, r: 1, look: { x: b.stage[0], z: b.stage[1] } };
     if (!plan.called && played > plan.go) callSite(cooler(), rnd(6, 11));
-    if (played >= b.goAt || G.t < 42) { if (!b.inside) { b.inside = true; b.spot = null; const S = plan.site;
+    if (played >= b.goAt || G.t < 42) { if (!b.inside) { b.inside = true; b.spot = null; const S = plan.site; if (b.via) { const V = b.via; b.legs = [...(Math.hypot(b.x - V.stage[0], b.z - V.stage[1]) < 9 ? [] : [V.start]), ...V.legs].map(([x, z]) => ({ x, z })); b.via = null; }
             if (d.kind === 'decoy') { b.legs = []; if (Math.random() < .6) { const m = pick(SPOTS.midT.length ? SPOTS.midT : [siteById(S)]); b.legs.push({ x: m.x, z: m.z }); } }
             else if (d.kind === 'lurk') { const W = WAYS[S], w = pick(W); b.legs = Math.random() < .55 ? [{ x: w.x, z: w.z }] : []; } else if (d.kind === 'mid') { const q = ENTRY[S][1]; b.legs = [{ x: q[0], z: q[1] }]; } } return null; }
     const S = siteById(d.site), look = { x: S.x, z: S.z };
@@ -123,4 +126,35 @@ function learn(t, by) {
     if (side(t) === 'CT') { if (G.bomb) { if (t.re && t.re.i >= 0) memo.way[G.bomb.site + t.re.i] = (memo.way[G.bomb.site + t.re.i] || 0) + 1; memo.camp = memo.camp.filter(c => flat(c, by) > 3).slice(-3); memo.camp.push({ x: by.x, z: by.z }); }
         else if (s) { plan.heat[s.id] = Math.max(0, plan.heat[s.id] - 1.5); const played = RULES.roundTime - G.t; if (G.phase === 'live' && plan.play !== 'rush' && played < plan.go - 4 && !me.bomb && smart(.6)) callSite(s.id, rnd(2, 6)); } }
     else if (s && !G.bomb) plan.heat[s.id] += 1.5;
+}
+
+// ================================================================ helping the people on the team
+// What a real player sees goes onto the minimap of his team, and friends nearby come and fight there with him.
+const pings = new Map(); let pingT = 0, saidT = -99;
+const livePeople = () => [me, ...ents.filter(e => e.net)].filter(e => !e.dead && !bots.includes(e));
+function teamSpots(dt) {
+    pingT -= dt; if (pingT > 0) return; pingT = .15; if (G.phase !== 'live') { pings.clear(); return; } const H = livePeople(); if (!H.length) return;
+    for (const h of H) { if (h.blind > .4 || (isFFA() && h !== me)) continue; for (const o of ents) { if (o.dead || o.squad === h.squad || flat(o, h) > 65 || Math.abs(angDiff(Math.atan2(o.x - h.x, -(o.z - h.z)), h.yaw)) > .95 || !canSee(h, o)) continue; const fresh = time - (o.spotted || -99) > 2.5; o.spotted = time; if (fresh) callOut(h, o); } }
+    if (isDM()) return;
+    // every enemy on the minimap of a team with a real player in it
+    for (const h of H) for (const o of ents) if (!o.dead && o.squad !== h.squad && time - (o.spotted || -99) < .5) { const k = pings.get(o); if (!k || k.squad !== h.squad || time - k.t > 6) pings.set(o, { squad: h.squad, t: time, since: time, x: o.x, z: o.z, by: h }); else { k.t = time; k.x = o.x; k.z = o.z; } }
+    for (const [o, k] of pings) { if (o.dead || time - k.t > 6) { pings.delete(o); continue; } if (time - k.t < 2) sendHelp(o, k); }
+}
+// somebody is shooting at a real player: his friends know from where, even when he hasn't seen it himself
+function shotAt(h, by) { if (isDM() || G.phase !== 'live' || h.dead || bots.includes(h) || by.dead || by.squad === h.squad) return; const k = pings.get(by); if (!k || time - k.t > 2) pings.set(by, { squad: h.squad, t: time, since: time, x: by.x + rnd(-2, 2), z: by.z + rnd(-2, 2), by: h }); }
+// the two or three closest friends go. Somebody stays with the other site, the bomb keeps its carrier, and whoever defuses goes on defusing
+function sendHelp(o, k) {
+    const B = G.bomb && !G.bomb.done ? G.bomb : null, team = bots.filter(b => !b.dead && b.squad === k.squad), on = team.filter(b => b.help && b.help.o === o).length, near = [...pings].filter(([e, q]) => q.squad === k.squad && Math.hypot(q.x - k.x, q.z - k.z) < 16).length, want = Math.min(near > 1 || o.bomb ? 3 : 2, Math.max(1, team.length - (o.bomb || B ? 0 : 1))); if (on >= want) return;
+    const free = b => !b.help && !b.tgt && !b.bomb && !(b.work) && !(b.blind > .4) && !(B && side(b) === 'CT' && (plan.cutter === b && flat(b, B) < 14 || B.t < 17)) && !(B && side(b) === 'T' && Math.hypot(k.x - B.x, k.z - B.z) > 26);
+    // on a fresh sighting everybody needs a moment to react
+    const L = team.filter(free).map(b => [Math.min(Math.hypot(b.x - k.x, b.z - k.z), flat(b, k.by) + 6), b]).filter(q => q[0] < 62).sort((a, b) => a[0] - b[0]).slice(0, want - on);
+    for (const [d, b] of L) { b.help = { o, at: time + rnd(.15, .55) / G.diff.sense, end: time + 9 + d / 4.4, lane: pick(LANES) }; b.goalT = 0; b.rotate = 0; b.halt = 0;
+        if (time - saidT > 7 && k.by === me) { saidT = time; log(`<i>${b.name}: ${pick(['on my way', 'coming to help', 'I am with you', 'moving to you'])}</i>`); } }
+}
+// where a helper goes. Nothing = done helping, back to his own job
+function helpMove(b) {
+    const H = b.help; if (!H) return null; const k = pings.get(H.o); if (!k || H.o.dead || time > H.end || b.hp < 22 || (G.bomb && !G.bomb.done && side(b) === 'CT' && G.bomb.t < 15)) { b.help = null; b.spot = null; b.lane = pick(LANES); b.legs = b.legs || []; return null; }
+    if (time < H.at) return b.goal && !b.goal.act ? b.goal : null; b.lane = H.lane; const d = Math.hypot(b.x - k.x, b.z - k.z);
+    // he was here a moment ago and is gone: look around the corner for him, then give up
+    if (d < 3 && time - k.t > 1) { b.help = null; b.spot = null; return null; } return { x: k.x, z: k.z, r: 2, rush: true, look: { x: k.x, z: k.z } };
 }

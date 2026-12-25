@@ -6,7 +6,7 @@ const money = n => '$' + n.toLocaleString('en-US');
 const teamName = s => s === 'T' ? 'Terrorists' : 'Counter-Terrorists';
 const setHTML = (id, h) => { const el = $(id); if (el._h !== h) { el._h = h; el.innerHTML = h; } };   // only touch the page when something changed
 // gun pictures are photos of the 3D models, taken once while the game loads
-const PICS = {}; const pic = id => `<img src="${PICS[id]}" alt="" draggable="false">`;
+const PICS = { train: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 20"><path d="M3 3h36c4 0 7 6 7 10v2H1V5c0-1 1-2 2-2zm2 3v5h7V6zm10 0v5h7V6zm10 0v5h7V6zm10 0v5h8c-1-3-2-5-4-5zM5 16h6v2H5zm14 0h6v2h-6zm14 0h6v2h-6z" fill-rule="evenodd"/></svg>') }; const pic = id => `<img src="${PICS[id]}" alt="" draggable="false">`;
 // small symbols for the kill feed
 const SYM = {
     head: ['Headshot', '<path d="M12 2.2c-4.6 0-7.6 3-7.6 7.2 0 2.5.9 4.3 2.5 5.7v3.1c0 .7.5 1.2 1.2 1.2h1.6v2.4h6.2v-2.4c2.7-.5 3.4-2 3.4-4l1.5-.5c.5-.2.7-.7.4-1.2l-1.6-3c-.1-5.200-3-8.500-7.600-8.500z"/><path d="M10.700 5.200h2.200v2.300h2.300v2.200h-2.300V12h-2.200V9.700H8.400V7.500h2.300z" fill="#14181d"/>'],
@@ -28,7 +28,7 @@ function showBanner(s, why, won, pay) { const b = $('banner'); b.className = 'on
 const RS = 480, RD = $('radar').getContext('2d'), radarBg = document.createElement('canvas');
 let rs = RS / 96, rHalf = 48; const rx = v => (v + rHalf) * rs;   // small maps are shown larger
 function drawRadarMap() {
-    rHalf = MAP.small ? 27 : 48; rs = RS / 2 / rHalf;
+    rHalf = MAP.small ? 27 : MAP.half || 48; rs = RS / 2 / rHalf;
     radarBg.width = radarBg.height = RS; const c = radarBg.getContext('2d'); c.fillStyle = 'rgba(16,20,25,.80)'; c.fillRect(0, 0, RS, RS); const n = NAV.n, k = NAV.c * rs;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (NAV.block[j * n + i]) continue; const x = posOf(i), z = posOf(j), roof = gridAt(Math.floor((x + GX) / 2), Math.floor((z + GZ) / 2)) === 2; c.fillStyle = roof ? '#4d565f' : NAV.h[j * n + i] > .5 ? '#9aa4ae' : '#7a848e'; c.fillRect(rx(x) - k / 2 - .6, rx(z) - k / 2 - .6, k + 1.2, k + 1.2); }
     SITES.forEach(s => { c.fillStyle = 'rgba(214,82,52,.50)'; c.fillRect(rx(s.x - s.w / 2), rx(s.z - s.d / 2), s.w * rs, s.d * rs); }); c.fillStyle = '#fff'; c.font = 'bold 44px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; SITES.forEach(s => c.fillText(s.id, rx(s.x), rx(s.z)));
@@ -45,12 +45,15 @@ function drawRadar() {
 
 // ================================================================ scoreboard
 function boardHTML() {
+    if (isFFA()) return `<table class="sb ffa"><caption class="${css(side(me))}">Everybody for themselves, first to ${G.dm.goal}</caption><tr><th>Player</th><th>Kills</th><th>Deaths</th><th>Headshots</th></tr>${ffaRank().map((e, i) => `<tr class="${e === me ? 'me ' : ''}${e.dead ? 'dead' : ''}"><td>${i + 1}. ${e.name}</td><td>${e.kills}</td><td>${e.deaths}</td><td>${e.kills ? Math.round(e.heads / e.kills * 100) + '%' : ''}</td></tr>`).join('')}</table>`;
     return [0, 1].map(q => `<table class="sb"><caption class="${css(G.sides[q])}">${teamName(G.sides[q])}: ${G.score[q]}</caption><tr><th>Player</th><th>Kills</th><th>Assists</th><th>Deaths</th><th>Headshots</th><th>${isLadder() ? 'Gun' : isDM() ? '' : 'Money'}</th></tr>` + ents.filter(e => e.squad === q).sort((a, b) => (isLadder() ? (b.lvl | 0) - (a.lvl | 0) : 0) || b.kills - a.kills || (b.assists | 0) - (a.assists | 0) || a.deaths - b.deaths).map(e => `<tr class="${e === me ? 'me ' : ''}${e.dead ? 'dead' : ''}"><td>${e.name}${e.bomb && q === 0 ? ' (bomb)' : ''}</td><td>${e.kills}</td><td>${e.assists || 0}</td><td>${e.deaths}</td><td>${e.kills ? Math.round(e.heads / e.kills * 100) + '%' : ''}</td><td>${isLadder() ? Math.min(G.dm.goal, (e.lvl | 0) + 1) : q === 0 && !isDM() ? money(e.money) : ''}</td></tr>`).join('') + '</table>').join('');
 }
 
 // ================================================================ buy menu. The mouse stays captured by the game, so we draw our own pointer.
 let buyOpen = false, buyCol = -1, hover = null, curX = 0, curY = 0, buyMsg = '', buyMsgT = 0;
 const colItems = c => SHOP[c].items.filter(id => forSide(id, side(me)));
+// the gun in the corner glows in the colour of its skin's rarity; plain and gray ones glow white
+const glowOf = g => { const s = g.skin && SKINS[g.skin.k]; return s && s.r > 0 ? RARITY[s.r].c : '#dfe6ee'; };
 function openBuy() { if (buyOpen) return; if (!canBuy(me)) { announce(me.dead ? 'You are dead' : buyTimeLeft() <= 0 ? 'Buy time is over' : 'Go back to your spawn to buy'); Sound.play('no'); return; } buyOpen = true; buyCol = -1; hover = null; buyMsg = ''; act.fire = false; me.zoom = 0; curX = VIEW.w / 2; curY = VIEW.h / 2; $('buy').style.display = 'flex'; $('hud').classList.add('buying'); if (PHONE) { buyCol = lastCat; drawBuy(); return; } $('cursor').style.display = 'block'; moveCursor(0, 0); drawBuy(); }
 function closeBuy() { if (!buyOpen) return; buyOpen = false; $('hud').classList.remove('buying'); $('buy').style.display = $('cursor').style.display = 'none'; }
 function moveCursor(dx, dy, abs) { if (abs) { curX = dx; curY = dy; } else { curX = clamp(curX + dx, 0, VIEW.w - 4); curY = clamp(curY + dy, 0, VIEW.h - 4); } $('cursor').style.transform = `translate(${curX}px,${curY}px)`; const el = document.elementFromPoint(curX, curY), it = el && el.closest('.it'), h = it ? it.dataset.id : null; if (h !== hover) { hover = h; if (h) Sound.play('tick'); drawBuy(); } }
@@ -112,7 +115,7 @@ function drawHud() {
         const g = held(eye), W = heldW(eye), hp = Math.ceil(eye.hp);
         setHTML('hp', `<span class="${hp <= 25 ? 'low' : ''}"><small>Health</small>${hp}</span><span><small>Armor${eye.helmet && eye.armor > 0 ? ' + helmet' : ''}</small>${Math.ceil(eye.armor)}</span>${eye.kit ? '<span><small>Defuse kit</small></span>' : ''}`);
         setHTML('ammo', !g ? `<small>${eye.slot === 'bomb' ? 'Bomb' : eye.nade ? NADES[eye.nade].name : ''}</small>` : !W.mag ? `<small>${W.name}</small>` : eye.reload > 0 && !W.shell ? '<small>Reloading</small>' : `<span class="${g.ammo <= W.mag * .2 ? 'low' : ''}">${g.ammo}</span> <small>/ ${g.reserve}</small>`);
-        const line = (k, n, id) => eye.guns[k] ? `<div data-s="${k}" class="${k}${eye.slot === k ? ' on' : ''}">${WEAPONS[eye.guns[k].id].name} ${pic(eye.guns[k].id)} <u>${n}</u></div>` : '';
+        const line = (k, n, id) => eye.guns[k] ? `<div data-s="${k}" class="${k}${eye.slot === k ? ' on' : ''}" style="--glow:${glowOf(eye.guns[k])}">${WEAPONS[eye.guns[k].id].name} ${pic(eye.guns[k].id)} <u>${n}</u></div>` : '';
         setHTML('guns', line('primary', keyName('slot1')) + line('pistol', keyName('slot2')) + line('knife', keyName('slot3')) + line('zeus', keyName('slot3')) + (eye.nades.length ? `<div class="nades${eye.slot === 'nade' ? ' on' : ''}">${[...new Set(eye.nades)].map(n => `<span data-n="${n}" class="${eye.slot === 'nade' && eye.nade === n ? 'sel' : ''}">${pic(n)}${nadeCount(eye, n) > 1 ? '×2' : ''}</span>`).join('')} <u>${keyName('slot4')}</u></div>` : '') + (eye.bomb ? `<div data-s="bomb" class="c4${eye.slot === 'bomb' ? ' on' : ''}">Bomb ${pic('bomb')} <u>${keyName('slot5')}</u></div>` : ''));
     }
     const w = eye && eye.work; $('work').style.display = w ? 'block' : 'none'; if (w) { const t = w.kind === 'plant' ? 'Planting the bomb' : eye.kit ? 'Defusing with kit' : 'Defusing'; if ($('work').firstElementChild.textContent !== t) $('work').firstElementChild.textContent = t; $('work').querySelector('i').style.width = clamp(w.t / w.need, 0, 1) * 100 + '%'; }

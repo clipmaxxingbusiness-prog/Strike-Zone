@@ -23,17 +23,17 @@ function crane(x, z, h, turn = 0) { W.push(at(x, 0, z, 0, turn)); wm(LAYER.paint
 function ship(x, z, L) { wm(LAYER.paint, [.44, .12, .10]).box(x, .3, z, 13, 2.4, L); wm(LAYER.paint, [.14, .20, .28]).box(x, 4.2, z, 13.4, 5.6, L + .4); for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) for (let y = 0; y < 2 + (i * 7 + k) % 3; y++) wm(LAYER.metal, HULLS[(i * 5 + k * 3 + y) % 6].t).box(x - 4 + k * 4, 8.3 + y * 2.5, z - L / 2 + 6 + i * (L - 24) / 9, 3.8, 2.4, (L - 24) / 9 - .5); wm(LAYER.white, [1.02, 1.02, 1.02]).box(x, 14, z + L / 2 - 8, 12, 14, 8); wm(LAYER.glass).box(x, 19, z + L / 2 - 12.05, 11, 1.4, .2); wm(LAYER.paint, [.78, .32, .16]).box(x, 24, z + L / 2 - 6, 3, 6, 3); }
 function railing(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(d / 2)); wm(LAYER.paint, [.82, .66, .20]); for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); W.cyl([x, 0, z], [x, 1.05, z], .04, .04, 6); } for (const y of [.55, 1.05]) W.cyl([x0, y, z0], [x1, y, z1], .035, .035, 6); }
 function bollard(x, z) { box(x, z, .5, .5, .62, 0, { kind: 'metal' }); wm(LAYER.paint, [.16, .17, .19]).cyl([x, 0, z], [x, .5, z], .17, .20, 12).cyl([x, .48, z], [x, .62, z], .27, .24, 12); }
-function lampPost(x, z, c = [1, .80, .52], h = 4.6, k = 1.2) { box(x, z, .24, .24, h - .9, 0, { kind: 'metal' }); wm(LAYER.paint, [.20, .22, .25]).cyl([x, 0, z], [x, h, z], .08, .055, 8).cyl([x, 0, z], [x, .3, z], .15, .13, 8).cyl([x, h, z], [x, h + .16, z], .26, .10, 10); JOBS.push([x, h - .06, z]); lamp(x, h - .35, z, c, 14, k * 1.25); }
+function lampPost(x, z, c = [1, .80, .52], h = 4.6, k = 1.2) { box(x, z, .24, .24, h - .9, 0, { kind: 'metal', round: .66 }); wm(LAYER.paint, [.20, .22, .25]).cyl([x, 0, z], [x, h, z], .08, .055, 8).cyl([x, 0, z], [x, .3, z], .15, .13, 8).cyl([x, h, z], [x, h + .16, z], .26, .10, 10); JOBS.push([x, h - .06, z]); lamp(x, h - .35, z, c, 14, k * 1.25); }
 
 // ================================================================ Frostport
 MAPS.frostport = {
     ground: { edge: 3, stones: .75, weeds: .04, leaves: .05, loose: .7, dry: 1, stoneT: [.8, .84, .9] },
-    name: 'Frostport', about: 'Snowy harbor: a long open quay and an indoor bomb site', wall: 'works', seed: 34, edge: .81,
+    half: 50, detour: { A: { way: 0, p: .65, stage: [45.6, -6.6], start: [45.8, 16], legs: [[43.4, -14.2], [37.6, -14.2]] } }, name: 'Frostport', about: 'Snowy harbor: go along the quay or over the deck of a cargo ship', wall: 'works', seed: 34, edge: .86,
     sites: [{ id: 'A', x: 29, z: -21, w: 14, d: 12, y: 0 }, { id: 'B', x: -33, z: -16, w: 14, d: 12, y: 0 }],
     spawn: { T: { x: 0, z: 37, yaw: 0 }, CT: { x: 0, z: -37.5, yaw: Math.PI } }, buy: { T: [-14, 31, 16, 43], CT: [-14, -43, 14, -31.5] },
-    places: [['T spawn', -12, 32, 14, 42], ['CT spawn', -12, -42, 12, -32], ['A site', 18, -32, 40, -10], ['B site', -44, -26, -24, -6], ['Quay', 28, -10, 40, 40], ['Middle', -10, -10, 6, 8], ['Office', 6, -12, 22, 2], ['Cold store', 4, 14, 30, 20], ['Rail yard', -44, 6, -12, 40], ['Pipes', -42, -6, -34, 6], ['Alley', -24, -10, -10, -2], ['T middle', -6, 8, 6, 32]],
+    places: [['T spawn', -12, 32, 14, 42], ['CT spawn', -12, -42, 12, -32], ['A site', 18, -32, 40, -10], ['B site', -44, -26, -24, -6], ['Ship', 40.5, -18, 50, 30], ['Quay', 28, -10, 40.5, 40], ['Middle', -10, -10, 6, 8], ['Office', 6, -12, 22, 2], ['Cold store', 4, 14, 30, 20], ['Rail yard', -44, 6, -12, 40], ['Pipes', -42, -6, -34, 6], ['Alley', -24, -10, -10, -2], ['T middle', -6, 8, 6, 32]],
     entry: { A: [[35, 0], [18, -8]], B: [[-38, 7], [-17, -6]] }, back: { A: [[22, -36], [18, -8]], B: [[-30, -36], [-17, -6]] }, look: { A: [29, 1.6, -21], B: [-33, 1.6, -16] },
-    mid: [[-8.6, -8.8, [-2, 8]], [4.6, 2, [-1, 16]], [-1.4, -14.4, [-4, -2]], [1, -27, [-1, -14]]],
+    mid: [[44.4, -12.6, [45, 16]], [-8.6, -8.8, [-2, 8]], [4.6, 2, [-1, 16]], [-1.4, -14.4, [-4, -2]], [1, -27, [-1, -14]]],
     menu: { at: [35, 0, 14], turn: 0 }, sun: [.62, .44, .40], sunc: [2.9, 2.55, 2.2],
     env: { skyLo: [.86, .88, .92], skyHi: [.44, .58, .78], haze: [.74, .79, .86], hazeSun: [1.10, .98, .84], fog: .0060, bounce: [.62, .68, .78], moss: -1, bakeLo: [.92, .98, 1.10], bakeHi: [.62, .78, 1.08], ground: [.70, .74, .80], cloud: .9, rust: .55, wet: .15, dens: .0055, lift: [.92, 1.0, 1.12], gain: [1.03, 1.0, .96], mix: [.92, 1.02, .16, 0] },
     build() {
@@ -51,7 +51,7 @@ MAPS.frostport = {
         const F = LAYER.concrete, S = [.84, .86, .90]; flatQuad(F, -12, 32, 14, 42, S); flatQuad(F, -12, -42, 12, -32, S); flatQuad(LAYER.paving, 18, -32, 40, -10, [.86, .9, .96]); flatQuad(LAYER.tiles, -44, -26, -24, -6, [.78, .84, .9]); flatQuad(F, -10, -34, 6, 32, S, .003); flatQuad(LAYER.paving, 28, -10, 40, 40, [.80, .84, .90]); flatQuad(LAYER.tiles, 4, 14, 28, 20, [.8, .86, .92]); flatQuad(LAYER.tiles, 6, -12, 22, 2, [.86, .84, .80]); flatQuad(LAYER.tiles, -42, -6, -34, 6, [.74, .78, .82]); flatQuad(LAYER.tiles, -32, 14, -6, 20, [.74, .78, .82]);
         const RED = [.68, .24, .16], BLU = [.22, .42, .60], YEL = [.84, .62, .20], GRN = [.30, .46, .36], GREY = [.56, .60, .64], cr = [.92, .95, 1];
         // --- the edge of the quay
-        clip(40, -34, 57, 44); railing(39.9, -32, 39.9, 40); for (let z = -28; z < 40; z += 8.5) bollard(39.2, z);
+        shipDeck(); for (const z of [-28, -19, -5, 7, 16, 33]) bollard(39.2, z);
         // --- T spawn, T middle
         truck(-9.4, 37, 'z', [.60, .30, .20]); crate(12, 40.4, 1.5, 0, cr); crate(12.2, 38.8, 1.1, 0, cr); container(10.4, 33.4, 5, 2.4, BLU); lampPost(-2.6, 41.2); barrel(5, 41.3, RED); barrel(5.8, 41.3, GRN); wallSeg(-3.2, 24.6, 5.6, .5, 2.8, LAYER.brick, [.9, .8, .75]); crate(2.9, 17.4, 1.5, 0, cr); crate(2.8, 18.8, 1.0, 0, cr); barrel(-5.4, 12.4, YEL); sandbags(-4, 9.6, 3, .75); sign(ATLAS.arrowA, 4, 2.5, 26, -1, 0, 1.5); sign(ATLAS.arrowB, -6, 2.5, 22.4, 1, 0, 1.5);
         // --- middle
@@ -77,20 +77,20 @@ MAPS.frostport = {
 const PLASTER = [{ l: LAYER.ochre, t: [1.12, .84, .60] }, { l: LAYER.white, t: [1.02, .84, .66] }, { l: LAYER.ochre, t: [1.10, .70, .54] }, { l: LAYER.stone, t: [.98, .90, .78] }, { l: LAYER.white, t: [1.02, .94, .80] }, { l: LAYER.ochre, t: [1.0, .92, .72] }];
 function planter(x, z, w, d) { box(x, z, w, d, .62, 0, { kind: 'stone', pen: .8 }); wm(LAYER.stone, [1.05, .95, .82]).box(x, .31, z, w, .62, d, .03); hedge(x, .58, z, w - .14, .34, d - .14); if (!LITE) for (let i = 0; i < w * d * 9; i++) { wm(LAYER.paint, dpick([[.86, .20, .26], [.94, .60, .70], [.96, .82, .36], [.95, .94, .92]])).ball(x + dr(-w / 2 + .12, w / 2 - .12), .93 + dr(.05), z + dr(-d / 2 + .12, d / 2 - .12), .034, .028, .034, 6); } }
 const pick2 = a => a[Math.floor(rng(a.length))];
-function vat(x, z, r = .95, h = 1.5) { box(x, z, r * 1.7, r * 1.7, h, 0, { kind: 'wood', pen: 1.4 }); wm(LAYER.planks, [.82, .58, .40]).loft([[0, r * .86, r * .86, x, z], [h * .5, r, r, x, z], [h, r * .86, r * .86, x, z]], 14); wm(LAYER.paint, [.24, .22, .21]); for (const t of [.14, .5, .86]) { const q = r * (1 - Math.abs(t - .5) * .28) + .02; W.cyl([x, h * t - .04, z], [x, h * t + .04, z], q, q, 14); } }
+function vat(x, z, r = .95, h = 1.5) { box(x, z, r * 1.7, r * 1.7, h, 0, { kind: 'wood', pen: 1.4, round: 1.12 }); wm(LAYER.planks, [.82, .58, .40]).loft([[0, r * .86, r * .86, x, z], [h * .5, r, r, x, z], [h, r * .86, r * .86, x, z]], 14); wm(LAYER.paint, [.24, .22, .21]); for (const t of [.14, .5, .86]) { const q = r * (1 - Math.abs(t - .5) * .28) + .02; W.cyl([x, h * t - .04, z], [x, h * t + .04, z], q, q, 14); } }
 MAPS.vigna = {
     ground: { edge: 5, stones: .24, weeds: .42, leaves: .24, loose: 1.5, dry: .35, stoneL: LAYER.stone, leafT: [[1.35, .62, .22], [1.25, .85, .30], [1.1, .45, .2]] },
-    name: 'Vigna', about: 'Italian hill town at sunset: narrow streets around a plaza', wall: 'town', seed: 52,
+    name: 'Vigna', about: 'Italian hill town at sunset: vineyard terraces lead up to A', wall: 'town', seed: 52,
     sites: [{ id: 'A', x: 32, z: 15, w: 14, d: 12, y: .9 }, { id: 'B', x: -25, z: -24, w: 13, d: 12, y: 0 }],
     spawn: { T: { x: -30, z: 37, yaw: 0 }, CT: { x: 30, z: -36.5, yaw: Math.PI } }, buy: { T: [-43, 29, -17, 43], CT: [17, -43, 43, -29.5] },
-    places: [['T spawn', -42, 30, -18, 42], ['CT spawn', 18, -42, 42, -30], ['A site', 20, 4, 44, 26], ['B site', -36, -34, -14, -14], ['Plaza', -10, -8, 10, 12], ['West street', -44, -24, -36, 30], ['Cellar', 10, 0, 20, 8], ['South road', -18, 26, 32, 40], ['Back alley', -4, 12, 4, 32], ['North road', -20, -42, 18, -34], ['Library', 34, -30, 42, 4], ['Side street', -22, -14, -10, -2], ['T middle', -28, 8, -4, 30]],
-    entry: { A: [[28, 30], [14, 4]], B: [[-40, -12], [-15, -7]] }, back: { A: [[38, -4], [14, 4]], B: [[-16, -37], [-15, -7]] }, look: { A: [32, 2.6, 15], B: [-25, 1.6, -24] },
+    places: [['T spawn', -42, 30, -18, 42], ['CT spawn', 18, -42, 42, -30], ['A site', 20, 4, 44, 26], ['B site', -36, -34, -14, -14], ['Plaza', -10, -8, 10, 12], ['West street', -44, -24, -36, 30], ['Cellar', 10, 0, 20, 8], ['Vineyard', -14, 22, 20, 34], ['South road', -18, 32, 20, 40], ['Back alley', -4, 12, 4, 32], ['North road', -20, -42, 18, -34], ['Library', 34, -30, 42, 4], ['Side street', -22, -14, -10, -2], ['T middle', -28, 8, -4, 30]],
+    entry: { A: [[16, 24.6], [14, 4]], B: [[-40, -12], [-15, -7]] }, back: { A: [[38, -4], [14, 4]], B: [[-16, -37], [-15, -7]] }, look: { A: [32, 2.6, 15], B: [-25, 1.6, -24] },
     mid: [[8.8, 8.4, [-9, 11]], [8.4, -6.4, [-9, 9]], [7, -16, [6, -4]], [-8.6, -4.6, [-6, 10]]],
-    menu: { at: [6, 0, 6.6], turn: 0 }, sun: [-.66, .40, .46], sunc: [4.4, 2.75, 1.45], edge: 1.0,
+    menu: { at: [6, 0, 6.6], turn: 0 }, sun: [-.66, .40, .46], sunc: [4.4, 2.75, 1.45], edge: 1.08,
     env: { skyLo: [1.0, .78, .56], skyHi: [.26, .38, .66], haze: [.86, .68, .52], hazeSun: [1.45, .92, .50], fog: .0056, bounce: [.62, .42, .26], moss: .28, bakeLo: [1.05, .80, .62], bakeHi: [.50, .58, .92], ground: [.62, .50, .36], cloud: .5, rust: .4, dens: .0080, lift: [.93, .97, 1.12], gain: [1.08, .99, .88], mix: [1.0, 1.08, .16, 0] },
     build() {
         carve(-42, 30, -18, 42); carve(18, -42, 42, -30); carve(20, 4, 44, 26); carve(-36, -34, -14, -14); carve(-10, -8, 10, 12);          // spawns, sites, plaza
-        carve(-44, -24, -36, 30); carve(-28, 14, -20, 30); carve(-28, 8, -4, 16); carve(-18, 32, 30, 40); carve(24, 26, 32, 34);          // west street, T middle, south road to A
+        carve(-44, -24, -36, 30); carve(-28, 14, -20, 30); carve(-28, 8, -4, 16); carve(-18, 32, 20, 40); carve(-14, 22, 20, 34);          // west street, T middle, south road to A
         carve(10, 0, 20, 8, 2); carve(-22, -14, -10, -2); carve(-4, 12, 4, 32); carve(34, -30, 42, 4);                                        // cellar, side street, back alley, library
         carve(4, -26, 12, -8); carve(8, -34, 20, -24); carve(-20, -42, 18, -34);                                                             // defenders to the plaza and to B
         town({ walls: PLASTER, roof: tileRoof, over: LAYER.ochre, overT: [1.1, .82, .6], sky() {
@@ -110,9 +110,9 @@ MAPS.vigna = {
         // --- cellar: wine barrels
         gate('z', 10.6, 0, 8, 3.6, [[2, 5.6]], .8, 2.8, LAYER.brick, [1.1, .86, .7]); for (const x of [13, 15.2, 17.4]) vat(x, .95, .8, 1.5); vat(14.4, 7, .85, 1.5); wallLamp(13, 2.7, 8, 0, -1); wallLamp(18, 2.7, 8, 0, -1); wallLamp(16, 2.7, 0, 0, 1);
         // --- A: raised church square
-        platform(24, 6, 44, 24, .9, LAYER.tiles, [1.04, .92, .78]); stairs(28, 24, 5, [0, 1], .9, [-1, 1]); stairs(24, 8, 5, [-1, 0], .9, [1]); stairs(37.8, 6, 4.4, [0, -1], .9, [-1, 1]); crate(33.4, 12.4, 1.6, .9); crate(34.9, 12.6, 1.2, .9); crate(33.5, 12.5, 1.1, 2.5); vat(26.4, 20.6, .95, 1.5); box(41, 16, 1.2, 4.4, 1.35, .9, { kind: 'stone' }); wm(LAYER.stone, [1.05, .95, .82]).box(41, 1.55, 16, 1.2, 1.35, 4.4, .05); hedge(41, 2.2, 16, 1.06, .42, 4.24); crate(29.4, 8.4, 1.4, .9); wallSeg(36.4, 20.4, 3, .7, 1.3, LAYER.stone, cl, .9); pot(43.2, 7, 1, .9); pot(43.2, 23, 1, .9); for (const z of [10, 20]) { cypress(43.4, z, 6.2, .9); box(43.4, z, .5, .5, 3, .9, { kind: 'wood', pen: 1 }); } barrel(21, 24.8, WINE); crate(21.2, 5, 1.4); wallLamp(44, 4, 14, -1, 0); wallLamp(20, 3.2, 18, 1, 0); sign(ATLAS.A, 44, 4, 17.2, -1, 0, 2.8); sign(ATLAS.A, 20, 3.4, 14, 1, 0, 2.6); cable([24, 5.9, 26], [22, 5.6, 4], 1, true);
+        platform(24, 6, 44, 24, .9, LAYER.tiles, [1.04, .92, .78]); stairs(24, 21.4, 4.4, [-1, 0], .9, [-1]); stairs(24, 8, 5, [-1, 0], .9, [1]); stairs(37.8, 6, 4.4, [0, -1], .9, [-1, 1]); crate(33.4, 12.4, 1.6, .9); crate(34.9, 12.6, 1.2, .9); crate(33.5, 12.5, 1.1, 2.5); vat(26.4, 20.6, .95, 1.5); box(41, 16, 1.2, 4.4, 1.35, .9, { kind: 'stone' }); wm(LAYER.stone, [1.05, .95, .82]).box(41, 1.55, 16, 1.2, 1.35, 4.4, .05); hedge(41, 2.2, 16, 1.06, .42, 4.24); crate(29.4, 8.4, 1.4, .9); wallSeg(36.4, 20.4, 3, .7, 1.3, LAYER.stone, cl, .9); pot(43.2, 7, 1, .9); pot(43.2, 23, 1, .9); for (const z of [10, 20]) { cypress(43.4, z, 6.2, .9); box(43.4, z, .5, .5, 3, .9, { kind: 'wood', pen: 1 }); } crate(21.2, 5, 1.4); wallLamp(44, 4, 14, -1, 0); wallLamp(20, 3.2, 18, 1, 0); sign(ATLAS.A, 44, 4, 17.2, -1, 0, 2.8); sign(ATLAS.A, 20, 3.4, 14, 1, 0, 2.6); 
         // --- south road, back alley
-        truck(-2, 38.3, 'x', [.70, .58, .34]); crate(-15, 33, 1.5); crate(10.6, 39, 1.5); crate(12, 39.1, 1.1); planter(18.4, 33, 3.4, .9); vat(28.8, 38.4); stall(22, 38.8, 3.2, 1.2, GRN, fruit); wallSeg(6.6, 34.4, .7, 3.2, 2.7, LAYER.stone, cl); cable([8, 5.8, 32], [9, 5.6, 40], .7, true); wallLamp(-8, 3, 40, 0, -1); wallLamp(16, 3, 40, 0, -1); sign(ATLAS.arrowA, 30, 2.8, 37, -1, 0, 1.7); crate(-3, 20.4, 1.3); barrel(3.3, 25, GRN); pot(3.4, 15.2); wallLamp(4, 3, 20, -1, 0); wallSeg(25.6, 29.4, 2.4, .7, 1.3, LAYER.stone, cl);
+        vineyard(); truck(-6, 38.4, 'x', [.70, .58, .34]); crate(-16.6, 33, 1.4); crate(10.6, 39, 1.5); crate(12, 39.1, 1.1);  wallLamp(-8, 3, 40, 0, -1); wallLamp(16, 3, 40, 0, -1); pot(3.4, 15.2); wallLamp(4, 3, 17, -1, 0);
         // --- library, defenders' side
         truck(22.4, -37, 'z', [.24, .34, .46]); crate(40.8, -40.8, 1.4); pot(30, -41.2); pot(27.4, -41.2); planter(38, -31.4, 3, .9); gate('x', -26, 34, 42, 5.4, [[36, 40]], 1, 3.1, LAYER.stone, cl); crate(41, -16.8, 1.5); crate(41, -15.4, 1.1); wallSeg(35.8, -8, 3, .7, 2.7, LAYER.stone, cl); planter(41.2, -2.6, .9, 2.8); wallLamp(34, 3, -14, 1, 0); cable([34, 5.6, -20], [42, 5.8, -19], .7, true); W.push(wallFrame(34, -4, 1, 0)); awning(0, 2.95, 3, 1.3, RED); W.pop(); crate(10.8, -21, 1.4); wallSeg(6, -14, 3.2, .7, 2.7, LAYER.stone, cl); pot(11.2, -9.4); crate(18.8, -25, 1.3); wallLamp(12, 3, -17, -1, 0); sign(ATLAS.arrowMid, 12, 2.6, -13, -1, 0, 1.3); crate(6, -35.2, 1.4); stall(-4, -40.8, 3, 1.2, RED, fruit); crate(-12, -41, 1.4); wallLamp(4, 3, -42, 0, 1); wallLamp(-14, 3, -42, 0, 1); cable([0, 5.6, -42], [1, 5.8, -34], .7, true); sign(ATLAS.arrowB, -2, 2.7, -34, 0, -1, 1.5); gate('z', 16.8, -42, -34, 5.4, [[-40, -36.2]], 1, 3.1, LAYER.stone, cl);
         // --- B: market with a well
@@ -126,7 +126,7 @@ MAPS.vigna = {
 // ================================================================ Depot
 MAPS.depot = {
     ground: { edge: 5, stones: .50, weeds: .20, leaves: .10, loose: 1.3, paper: 1, dry: .5, stoneT: [.7, .72, .78] },
-    name: 'Depot', about: 'Small freight yard at night, made for 1v1 and deathmatch', wall: 'works', seed: 71, small: true, edge: 1.14,
+    name: 'Depot', about: 'Small freight yard at night: conveyor belts carry you through the tunnel', wall: 'works', seed: 71, small: true, edge: 1.14, flow: [{ kind: 'belt', x0: -9, z0: -1.7, x1: 9, z1: .6, v: [2.6, 0] }, { kind: 'belt', x0: -9, z0: 1.4, x1: 9, z1: 3.7, v: [-2.6, 0] }],
     sites: [{ id: 'A', x: 17, z: -7, w: 10, d: 9, y: 0 }, { id: 'B', x: -17, z: -7, w: 10, d: 9, y: 0 }],
     spawn: { T: { x: 0, z: 19, yaw: 0 }, CT: { x: 0, z: -19, yaw: Math.PI } }, buy: { T: [-9, 13, 9, 23], CT: [-9, -23, 9, -14] },
     places: [['T spawn', -8, 14, 8, 22], ['CT spawn', -8, -22, 8, -14], ['A site', 10, -14, 24, 0], ['B site', -24, -14, -10, 0], ['Tunnel', -3, -8, 3, 8], ['A ramp', 10, 0, 24, 22], ['B ramp', -24, 0, -10, 22], ['Yard', -24, -22, 24, 22]],
@@ -149,6 +149,6 @@ MAPS.depot = {
         // --- B side: the same idea, mirrored but not equal
         container(-21.4, 9, 2.5, 6, RED); container(-14, 12.6, 5, 2.4, GRN); crate(-11.2, 6.4, 1.5); sandbags(-17.4, 3.4, 3.4, .75); container(-22.4, -6, 2.5, 5, BLU); crate(-17.6, -6.4, 1.6); crate(-17.5, -7.9, 1.1); crate(-17.6, -6.3, 1.1, 1.6); crate(-21.8, -12, 1.4); crate(-11.4, -4.8, 1.4); barrel(-23.2, -1.6, YEL); barrel(-22.5, -1.3, YEL); wallSeg(-13, -12, 2.8, .5, 1.3, LAYER.concrete, [.7, .72, .76]); sign(ATLAS.B, -24, 3, -7, 1, 0, 2.8);
         // --- tunnel crossing
-        wallSeg(0, 1, 5.3, .5, 2.7, LAYER.brick, [.9, .8, .75]); crate(-3.1, 5.4, 1.2); crate(3.1, -5.6, 1.2); barrel(3.4, 3.4, GRN);
+        wallSeg(0, 1, 5.3, .5, 2.7, LAYER.brick, [.9, .8, .75]); crate(-3.1, 5.6, 1.2); crate(3.1, -5.6, 1.2); conveyors();
     },
 };

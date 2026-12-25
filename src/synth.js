@@ -92,6 +92,10 @@ const SYN = (() => {
     const vowel = (s, f0, f1, F, r) => { const o = zero(s); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / o.length; p += (f1 + (f0 - f1) * (1 - t)) * (1 + .02 * Math.sin(i * .004)) / SR; o[i] = ((p % 1) * 2 - 1) * .55 + (r() * 2 - 1) * .32; } const m = zero(s); for (const [f, g, q] of F) put(m, filt(o.slice(), 'band', f, q), 0, g); return shape(m, .018, s * .30); };
     const L = {
         hitwall: (r, v) => seq(.16, [[0, clack(1300 + v * 420, r, { d: .012, metal: .15, dull: .8 }), .9], [.004, hiss(.12, 'band', 2600, .6, .001, .020, r), .7], [.03 + v * .01, hiss(.08, 'band', 4200, .8, .004, .014, r), .3]]),
+        // a foot in shallow water: a soft slap, then drops
+        splash: (r, v) => { const o = zero(.42), w = .9 + r() * .3; put(o, one(filt(hiss(.16, 'low', 1100 * w, .6, .004, .028, r), 'high', 240, .6)), 0, 1); put(o, one(hiss(.24, 'band', 1900 * w, .7, .02, .05, r)), .02, .5); for (let i = 0; i < 9; i++) { const f = 700 + r() * 1300; put(o, tone(.05, f, f * 1.5, .012, .1, .003), .07 + r() * .24, .05 + r() * .07); } return peak(filt(o, 'low', 4200, .6), .8); },
+        horn: () => { const o = zero(1.9); for (const [f, g] of [[311, 1], [370, .8], [466, .65], [622, .25]]) { put(o, tone(.75, f * .97, f, .9, .5, .05), 0, g); put(o, tone(.95, f * .97, f, 1.2, .5, .05), .85, g); } for (let i = 0; i < o.length; i++) { const t = i / SR; o[i] *= t < .7 ? 1 : t < .85 ? Math.max(0, 1 - (t - .7) * 7) : t < 1.6 ? 1 : Math.max(0, 1 - (t - 1.6) * 3.4); } return peak(filt(o, 'low', 2400, .6), .8); },
+        rumble: r => { const S = 9.5, x = filt(filt(noise(S, r), 'low', 260, .6), 'low', 420, .6), y = filt(noise(S, r), 'band', 1300, .7), o = zero(S); for (let i = 0; i < o.length; i++) { const t = i / SR, e = t < 3 ? (t / 3) ** 3 : t < 6.6 ? 1 : Math.max(0, 1 - (t - 6.6) / 2.7) ** 2; o[i] = (x[i] * 3 + y[i] * .28) * e; } for (let t = 2.6; t < 7; t += .33) for (const k of [0, .085]) put(o, thud(r, 420, .03), t + k, .5 * Math.min(1, (t - 2.2) * 1.2) * (t > 6.4 ? .5 : 1)); return peak(o, .85); },
         whiz: (r, v) => { const o = noise(.16, r), n = o.length; for (let i = 0; i < n; i++) { const t = i / n; o[i] *= Math.exp(-(((t - .28) / .14) ** 2)); } return peak(seq(.18, [[0, filt(o, 'band', 2600 + v * 700, 2.2), 1], [.038, hiss(.02, 'high', 4200, .7, .0002, .003, r), 1.1]]), .8); },
         hit: r => peak(seq(.13, [[0, one(hiss(.07, 'band', 950, .8, .0004, .012, r)), 1], [0, tone(.1, 300, 160, .018), .38], [.002, one(hiss(.04, 'band', 3000, .8, .0005, .007, r)), .45]]), .8),
         headhit: r => peak(seq(.34, [[0, ring(.32, 2350, .062, r, 6, .8), .5], [0, clack(3000, r, { d: .02, metal: 1, dull: .3 }), .9], [0, tone(.08, 420, 200, .018), .7]]), .9),
@@ -141,6 +145,6 @@ const SYN = (() => {
     }
     // how a place answers: used for every sound except the menu
     function echo(s, dark, seed) { const r = dice(seed), x = noise(s, r); for (let i = 0; i < x.length; i++) { const t = i / SR; x[i] *= (t < .004 ? 0 : 1) * Math.exp(-t / (s * .17)); } return filt(filt(x, 'low', dark), 'high', 120); }
-    const VARIANTS = { hitwall: 3, whiz: 2, ouch: 3, die: 3, bounce: 3, casing: 3, swish: 2 };
+    const VARIANTS = { splash: 4, hitwall: 3, whiz: 2, ouch: 3, die: 3, bounce: 3, casing: 3, swish: 2 };
     return { SR, G, shot, step, ambient, echo, plan: plan_, pitch, names: Object.keys(L), variants: n => VARIANTS[n] || 1, make: (n, v = 0) => { const x = L[n](dice(hash(n) + v * 7919), v); return x; }, part: (n, f) => peak(part[n](dice(hash(n) + Math.round(f * 100)), f), .85) };
 })();

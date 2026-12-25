@@ -8,15 +8,18 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // ================================================================ people
 const RAD = .35, TALL = 1.78, EYE = 1.6, RUN = 5.4, STEP = .46;
 const eyeOf = e => EYE - .52 * (e.cr || 0), tallOf = e => TALL - .48 * (e.cr || 0);   // cr = how far down you are crouched, 0 to 1
-const hits = (x, y, z, tall = TALL) => { for (const b of cellBoxes(x, z)) if (x + RAD > b.x0 && x - RAD < b.x1 && z + RAD > b.z0 && z - RAD < b.z1 && y + tall > b.y0 && y < b.y1 - 1e-4) return true; return false; };
-const topUnder = (x, z, y, r = RAD) => { let g = 0; for (const b of cellBoxes(x, z)) if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= y + 1e-3 && b.y1 > g) g = b.y1; return g; };
+const hits = (x, y, z, tall = TALL) => { for (const b of cellBoxes(x, z)) if (!b.veil && x + RAD > b.x0 && x - RAD < b.x1 && z + RAD > b.z0 && z - RAD < b.z1 && y + tall > b.y0 && y < b.y1 - 1e-4) return true; return false; };
+const topUnder = (x, z, y, r = RAD) => { let g = 0; for (const b of cellBoxes(x, z)) if (!b.veil && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= y + 1e-3 && b.y1 > g) g = b.y1; return g; };
 // one footstep every two metres or so, never quite the same length; quiet = sneaking
-function strideOf(e, loud) { if (e.step - (e.stepS || 0) > (e.strideL || 2)) { e.stepS = e.step; e.strideL = rnd(1.88, 2.22); if (loud) Sound.at('step', e); } }
+function strideOf(e, loud) { if (e.step - (e.stepS || 0) > (e.strideL || 2)) { e.stepS = e.step; e.strideL = rnd(1.88, 2.22); if (MAP.flow && wading(e)) splash(e); else if (loud) Sound.at('step', e); } }
 function slide(e, dx, dz) {   // walk, going up small steps and staying on the ground going down
-    for (const [ax_, d] of [['x', dx], ['z', dz]]) { if (!d) continue; const nx = ax_ === 'x' ? e.x + d : e.x, nz = ax_ === 'z' ? e.z + d : e.z; if (!hits(nx, e.y, nz, tallOf(e))) { e.x = nx; e.z = nz; } else if (e.onGround) { const g = topUnder(nx, nz, e.y + STEP); if (g > e.y && !hits(nx, g, nz, tallOf(e))) { e.x = nx; e.z = nz; e.lift = (e.lift || 0) - (g - e.y); e.y = g; } } }
+    if (MAP.flow && wading(e)) { dx *= WADE; dz *= WADE; } if (MAP.train && !NET.client && bots.includes(e)) { const m = minded(e, dx, dz); if (m) { dx = m[0]; dz = m[1]; if (!dx && !dz) return; } }
+    for (const [ax_, d] of [['x', dx], ['z', dz]]) { if (!d) continue; const nx = ax_ === 'x' ? e.x + d : e.x, nz = ax_ === 'z' ? e.z + d : e.z; if (!hits(nx, e.y, nz, tallOf(e))) { e.x = nx; e.z = nz; } else if (e.onGround) { const g = topUnder(nx, nz, e.y + STEP); if (g > e.y && !hits(nx, g, nz, tallOf(e))) { e.x = nx; e.z = nz; e.lift = (e.lift || 0) - (g - e.y); e.y = g; } else rub(e, ax_, d); } else rub(e, ax_, d); }
     if (e.onGround && e.vy <= 0) { const g = topUnder(e.x, e.z, e.y + .01); if (g < e.y && e.y - g <= STEP) { e.lift = (e.lift || 0) + (e.y - g); e.y = g; } }
 }
-function fall(e, dt) { e.vy -= gravity() * dt; const ny = e.y + e.vy * dt; if (e.vy <= 0) { const g = topUnder(e.x, e.z, e.y + .02); if (ny <= g) { e.y = g; if (!e.onGround && e.vy < -5) Sound.at('land', e); e.vy = 0; e.onGround = true; return; } } else if (hits(e.x, ny, e.z, tallOf(e))) { e.vy = 0; return; } e.y = ny; e.onGround = false; }
+// along a winding wall you slide on instead of getting caught on every little corner
+function rub(e, axis, d) { const k = Math.abs(d) * .9; for (const s of [.14, -.14, .27, -.27]) { const nx = axis === 'x' ? e.x + d : e.x + s, nz = axis === 'z' ? e.z + d : e.z + s; if (hits(nx, e.y, nz, tallOf(e))) continue; const q = Math.sign(s) * Math.min(k, Math.abs(s)), mx = axis === 'x' ? e.x : e.x + q, mz = axis === 'z' ? e.z : e.z + q; if (!hits(mx, e.y, mz, tallOf(e))) { e.x = mx; e.z = mz; } return; } }
+function fall(e, dt) { if (MAP.flow && e.onGround) carry(e, dt); e.vy -= gravity() * dt; const ny = e.y + e.vy * dt; if (e.vy <= 0) { const g = topUnder(e.x, e.z, e.y + .02); if (ny <= g) { e.y = g; if (!e.onGround && e.vy < -5) Sound.at('land', e); e.vy = 0; e.onGround = true; return; } } else if (hits(e.x, ny, e.z, tallOf(e))) { e.vy = 0; return; } e.y = ny; e.onGround = false; }
 // crouching is gradual; in the air it pulls your feet up, so you can jump onto higher crates
 function crouchTo(e, want, dt) {
     const old = e.cr || 0; if (!want && old > 0 && hits(e.x, e.y, e.z)) want = 1; const cr = clamp(old + clamp((want ? 1 : 0) - old, -dt * 7, dt * 7), 0, 1); if (cr === old) return; const d = (cr - old) * .42;
@@ -49,7 +52,7 @@ let drops = [];
 function dropItem(e, kind, gun, toss) {
     const f = basis(e.yaw, 0).f; let x = e.x, z = e.z;
     if (toss) for (let d = .2; d <= 2; d += .2) { const nx = e.x + f[0] * d, nz = e.z + f[2] * d; if (hits(nx, e.y + .02, nz)) break; x = nx; z = nz; } else if (kind === 'gun') { x += rnd(-.25, .25); z += rnd(-.25, .25); }
-    drops.push({ kind, gun, x, z, y: e.y + 1, floor: topUnder(x, z, e.y + .3, .05), yaw: rnd(6.28), from: e, wait: toss ? 1.2 : .3 });
+    drops.push({ kind, gun, x, z, y: e.y + 1, floor: topUnder(x, z, e.y + .3, .05) + (wading({ x, z, y: 0 }) ? .24 : 0), yaw: rnd(6.28), from: e, wait: toss ? 1.2 : .3 });
 }
 function dropGun(e, slot, toss) { const g = e.guns[slot]; if (!g || slot === 'knife') return; e.guns[slot] = null; delete e.bought[slot]; dropItem(e, 'gun', g, toss); if (e.slot === slot) { e.slot = 'knife'; e.reload = 0; e.zoom = 0; switchTo(e, bestSlot(e)); } }
 function dropBomb(e, toss) { if (!e.bomb) return; e.bomb = false; e.work = null; dropItem(e, 'bomb', null, toss); if (e.slot === 'bomb') { e.slot = 'knife'; switchTo(e, bestSlot(e)); } }
@@ -69,7 +72,7 @@ function updateDrops(dt) {
 
 // ================================================================ smoke and sight
 let smokes = [], fires = [], flying = [], decoys = [];
-function smoked(ax_, ay, az, bx, by, bz) { const dx = bx - ax_, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 1; for (const s of smokes) { if (s.a < .5 || s.hole > .5) continue; const ex = ax_ - s.x, ey = ay - s.y, ez = az - s.z, b = (ex * dx + ey * dy + ez * dz) / L, r = s.r * .92, c = ex * ex + ey * ey + ez * ez - r * r, h = b * b - c; if (h <= 0) continue; const q = Math.sqrt(h), t0 = Math.max(0, -b - q), t1 = Math.min(L, -b + q); if (t1 - t0 > 1) return true; } return false; }
+// smoked(): see smoke.js
 const sight = (a, bx, by, bz) => clearLine(a.x, a.y + eyeOf(a), a.z, bx, by, bz) && !(smokes.length && smoked(a.x, a.y + eyeOf(a), a.z, bx, by, bz));
 const canSee = (a, b) => sight(a, b.x, b.y + 1.2 - .4 * (b.cr || 0), b.z) || sight(a, b.x, b.y + 1.65 - .5 * (b.cr || 0), b.z);
 
@@ -89,9 +92,10 @@ function shoot(e, spread) {
                 if (b < best) { best = b; tgt = t; zone = O[1] + D[1] * b - t.y < .78 - .36 * t.cr ? 'leg' : 'body'; } if (h < best) { best = h; tgt = t; zone = W.melee ? 'body' : 'head'; }
             }
             const P = add(O, D, best); end = P;
-            if (tgt) { if (side(tgt) !== side(e)) { let d = (g.id === 'knife' && e.stab ? 65 : W.dmg) * k * Math.pow(W.fall, (base + best) / 10); if (g.id === 'knife' && Math.abs(angDiff(e.yaw, tgt.yaw)) < 1) d = 180; const o = { zone, dir: D, ap: W.ap, wid: g.id, wall, smoke: smokes.length && smoked(e.x, e.y + eyeOf(e), e.z, ...P), noscope: !!W.scope && W.hold && !e.zoom && e === me, blind: e.blind > .4 }; if (hurt(tgt, d, e, o)) dealt.set(tgt, zone === 'head' ? 'head' : dealt.get(tgt) || 'body'); blood(P, D, tgt); } break; }
-            if (best >= reach - base - .01) break; if (marks++ < 12) impact(P, N, S, W.melee); if (!S || !S.pen || !W.pen || W.melee || out - best > S.pen * W.pen) break; O = add(O, D, out + .01); base += out; k *= .55; wall = true; impact(add(O, D, .01), D.map((v, i) => N[i] ? Math.sign(v) : 0), S);
+            if (tgt) { if (tgt.squad !== e.squad) { let d = (g.id === 'knife' && e.stab ? 65 : W.dmg) * k * Math.pow(W.fall, (base + best) / 10); if (g.id === 'knife' && Math.abs(angDiff(e.yaw, tgt.yaw)) < 1) d = 180; const o = { zone, dir: D, ap: W.ap, wid: g.id, wall, smoke: smokes.length && smoked(e.x, e.y + eyeOf(e), e.z, ...P), noscope: !!W.scope && W.hold && !e.zoom && e === me, blind: e.blind > .4 }; if (hurt(tgt, d, e, o)) dealt.set(tgt, zone === 'head' ? 'head' : dealt.get(tgt) || 'body'); blood(P, D, tgt); } break; }
+            if (best >= reach - base - .01) break; if (marks++ < 12) impact(P, N, S, W.melee, D); if (!S || !S.pen || !W.pen || W.melee || out - best > S.pen * W.pen) break; O = add(O, D, out + .01); base += out; k *= .55; wall = true; impact(add(O, D, .01), D.map((v, i) => N[i] ? Math.sign(v) : 0), S, false, D);
         }
+        if (!W.melee && smokes.length) smokeShot(from, end);
         if (!W.melee && (n % 2 === 0 || !W.pellets)) tracer(from, end);
     }
     if (e === me && dealt.size) { hitT = .18; const h = [...dealt.values()].includes('head'); if (cfg.chHit) $('hit').style.opacity = 1; $('hit').className = h ? 'head' : ''; if (cfg.hitSnd) Sound.play(h ? 'headhit' : 'hit'); }
@@ -104,7 +108,7 @@ function hurt(t, d, by, o) {
     const z = o.zone; if (t.safe > 0) return false; if (t.dead || G.phase === 'end' || G.phase === 'freeze' || (G.phase === 'over' && z !== 'bomb')) return false;
     if (z === 'head') d *= 4; if (z === 'leg') d *= .75; if ((t === me || t.net) && by && bots.includes(by)) d *= G.diff.dmg;
     if (t.armor > 0 && z !== 'leg' && z !== 'fire' && (z !== 'head' || t.helmet)) { const through = d * (o.ap || .6); t.armor = Math.max(0, t.armor - (d - through) * .6); d = through; }
-    if (t.net) t.net.ev('ouch', Math.round(d), by && by !== t ? [r2(by.x), r2(by.z)] : 0, z); if (by && by !== t && side(by) !== side(t)) { const H = t.hurtBy || (t.hurtBy = new Map()); H.set(by, (H.get(by) || 0) + Math.min(d, t.hp)); } t.hp -= d; t.hitFlash = .10; if (t.an) { t.an.flinch = Math.min(1, .45 + d / 60); t.an.side = Math.random() < .5 ? -1 : 1; } if (t === me) { dmgT = .45; $('dmg').style.opacity = clamp(d / 45, .3, 1); if (z !== 'fire' || Math.random() < .3) Sound.play('ouch'); if (by && by !== me) hurtFrom = { x: by.x, z: by.z, t: 1.1 }; } else if (by) noticeHit(t, by);
+    if (t.net) t.net.ev('ouch', Math.round(d), by && by !== t ? [r2(by.x), r2(by.z)] : 0, z); if (by && by !== t && by.squad !== t.squad) { const H = t.hurtBy || (t.hurtBy = new Map()); H.set(by, (H.get(by) || 0) + Math.min(d, t.hp)); } t.hp -= d; t.hitFlash = .10; if (t.an) { t.an.flinch = Math.min(1, .45 + d / 60); t.an.side = Math.random() < .5 ? -1 : 1; } if (t === me) { dmgT = .45; $('dmg').style.opacity = clamp(d / 45, .3, 1); if (z !== 'fire' || Math.random() < .3) Sound.play('ouch'); if (by && by !== me) { hurtFrom = { x: by.x, z: by.z, t: 1.1 }; if (!NET.client) shotAt(me, by); } } else if (by) noticeHit(t, by);
     if (t.hp <= 0) kill(t, by, o); return true;
 }
 let hurtFrom = null;
@@ -114,7 +118,7 @@ function helperOf(t, by) { if (!by || by === t) return null; let best = null, m 
 function kill(t, by, o = {}) {
     const as = o.as !== undefined ? o.as : helperOf(t, by); o.as = as; if (as && as.e) { as.e.assists = (as.e.assists || 0) + 1; if (as.e === me) { earn(PAY.assist); assistPay(t); } } t.hurtBy = null;
     t.hp = 0; t.dead = true; t.deadT = 0; t.deaths++; t.zoom = 0; t.work = null; t.hitDir = o.dir || null; t.hitZone = o.zone; t.rag = null; const wid = o.wid || 'bomb', I = ITEM(wid);
-    if (by && by !== t) { by.kills++; if (o.zone === 'head') by.heads++; if (isDM()) { if (side(by) !== side(t) && (G.mode === 'dm' || isMoon())) G.score[by.squad]++; const g = by.guns[by.slot]; if (g && WEAPONS[g.id].mag) g.reserve = WEAPONS[g.id].reserve; } else if (!NET.client) give(by, I.reward || 0); if (by === me) { killPay(wid, I, side(by) !== side(t), o.zone === 'head'); earn(isDM() ? dmCoins(I) + (o.zone === 'head' ? 2 : 0) : PAY.kill + (o.zone === 'head' ? PAY.head : 0)); earned.kills++; const g = Object.values(me.guns).find(g => g && g.own && g.skin && g.id === wid); if (g && g.skin.st !== undefined) g.skin.st++; career.kills++; if (o.zone === 'head') career.heads++; } } if (t === me) career.deaths++;
+    if (by && by !== t) { by.kills++; if (o.zone === 'head') by.heads++; if (isDM()) { if (isFFA()) ffaScore(); else if (by.squad !== t.squad && isMoon()) G.score[by.squad]++; const g = by.guns[by.slot]; if (g && WEAPONS[g.id].mag) g.reserve = WEAPONS[g.id].reserve; } else if (!NET.client) give(by, I.reward || 0); if (by === me) { killPay(wid, I, by.squad !== t.squad, o.zone === 'head'); earn(isDM() ? dmCoins(I) + (o.zone === 'head' ? 2 : 0) : PAY.kill + (o.zone === 'head' ? PAY.head : 0)); earned.kills++; const g = Object.values(me.guns).find(g => g && g.own && g.skin && g.id === wid); if (g && g.skin.st !== undefined) g.skin.st++; career.kills++; if (o.zone === 'head') career.heads++; } } if (t === me) career.deaths++;
     log(killLine(t, by, wid, o), by === me || t === me); Sound.at('die', t); noticeDeath(t, by); if (NET.host) netAll('kill', ents.indexOf(t), ents.indexOf(by), wid, o.zone || '', o.dir ? o.dir.map(r2) : 0, (o.smoke ? 1 : 0) + (o.noscope ? 2 : 0) + (o.wall ? 4 : 0) + (o.blind ? 8 : 0), as && as.e ? ents.indexOf(as.e) : -1, as && as.flash ? 1 : 0);
     if (isLadder() && by && by !== t) ladderKill(t, by, wid);
     if (!NET.client && !isDM()) { dropBomb(t, false); const s = t.guns.primary ? 'primary' : t.guns.pistol && WEAPONS[t.guns.pistol.id].price > 200 ? 'pistol' : null; if (s) dropGun(t, s, false); if (t.kit) { t.kit = false; dropItem(t, 'kit'); } } t.nades = []; t.bomb = false;
@@ -161,10 +165,10 @@ function updateNades(dt) {
         if (boomNow && NET.client) { n.v = [0, 0, 0]; if ((n.wait = (n.wait || 0) + dt) > 2) flying.splice(flying.indexOf(n), 1); continue; }   // the host says where and when it goes off
         if (boomNow) { if (NET.host) netAll('boom', n.nid, n.id, n.p.map(r2), ents.indexOf(n.by)); flying.splice(flying.indexOf(n), 1); ({ he: heBang, flash: flashBang, smoke: smokePop, molotov: fireStart, incend: fireStart, decoy: decoyStart })[n.id](n); }
     }
-    for (const s of [...smokes]) { s.t += dt; s.a = clamp(s.t / .7, 0, 1) * clamp((NADES.smoke.time - s.t) / 2.5, 0, 1); s.r = NADES.smoke.radius * (1 - Math.exp(-s.t * 4)); s.hole = Math.max(0, (s.hole || 0) - dt * .45); if (s.t > NADES.smoke.time) smokes.splice(smokes.indexOf(s), 1); }
+    smokeTick(dt);
     for (const f of [...fires]) {
         f.t += dt; f.tick -= dt; const out = smokes.some(s => s.a > .4 && Math.hypot(s.x - f.x, s.z - f.z) < s.r + 1.2); if (f.t > f.life || out) { fires.splice(fires.indexOf(f), 1); Sound.at('fizz', f); continue; }
-        if (f.tick <= 0) { f.tick = .2; const grown = Math.ceil(f.cells.length * Math.min(1, .25 + f.t)); for (const e of ents) { if (e.dead || (e !== f.by && side(e) === f.side)) continue; for (let i = 0; i < grown; i++) if (Math.hypot(f.cells[i].x - e.x, f.cells[i].z - e.z) < .62 && Math.abs(f.cells[i].y - e.y) < 1) { hurt(e, NADES[f.id].dmg * .2 * Math.min(1, .5 + f.t), f.by, { zone: 'fire', wid: f.id }); break; } } }
+        if (f.tick <= 0) { f.tick = .2; const grown = Math.ceil(f.cells.length * Math.min(1, .25 + f.t)); for (const e of ents) { if (e.dead || (e !== f.by && e.squad === f.by.squad)) continue; for (let i = 0; i < grown; i++) if (Math.hypot(f.cells[i].x - e.x, f.cells[i].z - e.z) < .62 && Math.abs(f.cells[i].y - e.y) < 1) { hurt(e, NADES[f.id].dmg * .2 * Math.min(1, .5 + f.t), f.by, { zone: 'fire', wid: f.id }); break; } } }
         const want = f.cells.length * dt * 9; for (let i = 0; i < want || Math.random() < want - Math.floor(want) && i < want + 1; i++) { const c = f.cells[Math.floor(rnd(f.cells.length * Math.min(1, .25 + f.t)))]; fx.push({ x: c.x + rnd(-.3, .3), y: c.y + .12, z: c.z + rnd(-.3, .3), vx: 0, vy: rnd(.7, 1.6), vz: 0, s0: rnd(.35, .6), s1: .12, c: [1.25, .80, .42], a: -.55, life: .75, t: .75, g: 0, ty: 1, sd: Math.random() }); if (Math.random() < .10) fx.push({ x: c.x, y: c.y + 1.1, z: c.z, vx: rnd(-.2, .2), vy: 1.1, vz: rnd(-.2, .2), s0: .3, s1: 1.0, c: [.09, .08, .075], a: .30, life: 1.6, t: 1.6, g: 0, ty: 0, sd: Math.random() }); }
     }
     for (const d of [...decoys]) { d.t += dt; d.next -= dt; if (d.next <= 0) { d.next = d.burst > 0 ? 60 / WEAPONS[d.gun].rpm + .02 : rnd(.8, 2.2); d.burst = d.burst > 0 ? d.burst - 1 : Math.floor(rnd(1, 5)); Sound.shot(d.gun, { x: d.x, y: d.y, z: d.z }); heardShot({ x: d.x, z: d.z, squad: d.by.squad, decoy: true }); fx.push(glow([d.x, d.y + .1, d.z], .25, [3, 2.4, 1.4], .05)); } if (d.t > NADES.decoy.time) { decoys.splice(decoys.indexOf(d), 1); Sound.at('pop', d); dust([d.x, d.y + .1, d.z], [0, 1, 0], [.6, .58, .55], 6, 1.2, .5); } }
@@ -172,13 +176,13 @@ function updateNades(dt) {
 const nearNade = (n, e) => { const p = [e.x, e.y + 1, e.z], d = len(sub(p, n.p)), o = add(n.p, [0, 1, 0], .15); return [d, clearLine(...o, e.x, e.y + 1.1, e.z) || clearLine(...o, e.x, e.y + 1.65, e.z)]; };
 function heBang(n) {
     const N = NADES.he, P = { x: n.p[0], y: n.p[1], z: n.p[2] }; explosionFx(n.p, .7); Sound.at('he', P); shake = Math.max(shake, clamp(1 - Math.hypot(cam.x - P.x, cam.z - P.z) / 22, 0, .9)); addDecal(ATLAS.scorch, [P.x, topUnder(P.x, P.z, P.y + .3, .05) + .008, P.z], [0, 1, 0], 3, 3, rnd(6), .9);
-    for (const e of ents) { if (e.dead || (e !== n.by && side(e) === n.side)) continue; const [d, clear] = nearNade(n, e); if (d < N.radius && clear) hurt(e, N.dmg * Math.pow(1 - d / N.radius, .9), n.by, { zone: 'blast', ap: .57, wid: 'he', dir: norm([e.x - P.x, 1.1, e.z - P.z]) }); } smokes.forEach(s => { if (Math.hypot(s.x - P.x, s.z - P.z) < s.r + 3) s.hole = 1.4; }); heardShot({ x: P.x, z: P.z, squad: n.by.squad });
+    for (const e of ents) { if (e.dead || (e !== n.by && e.squad === n.by.squad)) continue; const [d, clear] = nearNade(n, e); if (d < N.radius && clear) hurt(e, N.dmg * Math.pow(1 - d / N.radius, .9), n.by, { zone: 'blast', ap: .57, wid: 'he', dir: norm([e.x - P.x, 1.1, e.z - P.z]) }); } smokeBlast(P.x, P.y, P.z); heardShot({ x: P.x, z: P.z, squad: n.by.squad });
 }
 function flashBang(n) {
     const P = { x: n.p[0], y: n.p[1], z: n.p[2] }; Sound.at('flash', P); fx.push(glow(n.p, 2.6, [9, 9, 10], .12), glow(n.p, .7, [14, 14, 15], .18)); lightsFx.push({ p: [...n.p], c: [60, 62, 70], r: 22, t: .14, life: .14 }); dust(n.p, [0, 1, 0], [.85, .85, .85], 8, 2, .7);
-    for (const e of ents) { if (e.dead) continue; const o = [e.x, e.y + eyeOf(e), e.z], d = sub(n.p, o), L = len(d); if (L > 34 || !clearLine(...o, ...add(n.p, [0, 1, 0], .05)) || smoked(...o, ...n.p)) continue; const look = dot(basis(e.yaw, e.pitch).f, d) / L, k = look > .55 ? 1 : look > 0 ? .62 : look > -.4 ? .22 : .10; let t = 4.6 * k * clamp(1.25 - L / 34, 0, 1); if (bots.includes(e) && side(e) === n.side) t *= .3; if (t < .25) continue; e.blind = Math.max(e.blind, t); e.blindBy = n.by; if (e === me) Sound.ring(t); else { e.tgt = null; e.react = .5; } }
+    for (const e of ents) { if (e.dead) continue; const o = [e.x, e.y + eyeOf(e), e.z], d = sub(n.p, o), L = len(d); if (L > 34 || !clearLine(...o, ...add(n.p, [0, 1, 0], .05)) || smoked(...o, ...n.p)) continue; const look = dot(basis(e.yaw, e.pitch).f, d) / L, k = look > .55 ? 1 : look > 0 ? .62 : look > -.4 ? .22 : .10; let t = 2.6 * k * clamp(1.25 - L / 34, 0, 1); if (bots.includes(e) && e.squad === n.by.squad) t *= .3; if (t < .25) continue; e.blind = Math.max(e.blind, t); e.blindBy = n.by; if (e === me) Sound.ring(t); else { e.tgt = null; e.react = .5; } }
 }
-function smokePop(n) { const s = { x: n.p[0], y: n.p[1] + 1.35, z: n.p[2], r: .1, a: 0, t: 0 }; if (smokes.length > 7) smokes.shift(); smokes.push(s); Sound.at('smoke', s); }
+function smokePop(n) { const s = smokeMake(n.p[0], topUnder(n.p[0], n.p[2], n.p[1] + .2, .05), n.p[2]); if (smokes.length > 7) smokes.shift(); smokes.push(s); Sound.at('smoke', s); }
 function fireStart(n) {
     const x = n.p[0], z = n.p[2], y = topUnder(x, z, n.p[1] + .2, .05); if (n.p[1] - y > 1.5 || smokes.some(s => s.a > .4 && Math.hypot(s.x - x, s.z - z) < s.r)) { Sound.at('fizz', { x, z }); return; } const cells = fireCells(x, z, y, NADES[n.id].radius); if (!cells.length) return; fires.push({ set: cells.set, id: n.id, x, z, y, by: n.by, side: n.side, cells, t: 0, tick: .15, life: NADES[n.id].time }); Sound.at('ignite', { x, z }); addDecal(ATLAS.scorch, [x, y + .008, z], [0, 1, 0], 5.6, 5.6, rnd(6), .75);
     fires[fires.length - 1].stop = Sound.fire({ x, z }, NADES[n.id].time);
@@ -189,15 +193,17 @@ function decoyStart(n) { const g = n.by.guns.primary || n.by.guns.pistol; decoys
 let fx = [], shells = [], lightsFx = [];
 const glow = (p, s, c, life) => ({ x: p[0], y: p[1], z: p[2], vx: 0, vy: 0, vz: 0, s0: s, s1: s * .6, c, a: -1, life, t: life, g: 0, ty: 2, sd: 0 });
 function dust(p, n, c, k, v, s = .35) { for (; k--;) fx.push({ x: p[0], y: p[1], z: p[2], vx: n[0] * rnd(.4, v) + rnd(-.4, .4), vy: n[1] * rnd(.4, v) + rnd(-.1, .6), vz: n[2] * rnd(.4, v) + rnd(-.4, .4), s0: s * .25, s1: s * rnd(.8, 1.5), c, a: .5, life: rnd(.4, .9), t: .9, g: .4, drag: 3, ty: 0, sd: Math.random(), rot: rnd(6) }); }
-function impact(p, n, s, melee) {
-    const kind = s ? s.kind : 'sand', q = add(p, n, .02); addDecal(kind === 'metal' ? ATLAS.metalHole : ATLAS.hole, p, n, melee ? .10 : .13, melee ? .02 : .13, rnd(6), .95); dust(q, n, { stone: [.62, .55, .44], sand: [.66, .56, .40], wood: [.46, .33, .20], metal: [.4, .4, .42] }[kind], kind === 'metal' ? 1 : 3, 1.7, .32);
+// the mark of a bullet or knife. Anything but the ground is looked up on the real surface first
+function impact(p, n, s, melee, d) { if (s && d && s.kind !== 'glass' && !s.mover) surfaceAt(p, n, d, (P, N, k) => { if (P) mark(P, N, s, melee, k); }); else mark(p, n, s, melee); }
+function mark(p, n, s, melee, k = 1) {
+    const kind = s ? s.kind : 'sand', q = add(p, n, .02); if (kind !== 'leaf' && !(s && s.mover)) addDecal(kind === 'metal' ? ATLAS.metalHole : ATLAS.hole, p, n, (melee ? .10 : .13) * k, melee ? .02 : .13 * k, rnd(6), .95); dust(q, n, { stone: [.62, .55, .44], sand: [.66, .56, .40], wood: [.46, .33, .20], metal: [.4, .4, .42], glass: [.75, .85, .9], leaf: [.25, .34, .14] }[kind], kind === 'metal' ? 1 : 3, 1.7, .32);
     if (kind === 'metal' || Math.random() < .25) for (let i = 0; i < 4; i++) fx.push({ x: q[0], y: q[1], z: q[2], vx: n[0] * 3 + rnd(-2, 2), vy: n[1] * 3 + rnd(0, 2.5), vz: n[2] * 3 + rnd(-2, 2), s0: .035, s1: .01, c: [6, 3.6, 1.4], a: -1, life: rnd(.1, .3), t: .3, g: 9, ty: 2, sd: 0 }); if (Math.random() < .3) Sound.at('hitwall', { x: p[0], z: p[2] });
 }
-function blood(p, d, t) { if (!cfg.blood) { dust(p, d.map(v => -v), [.5, .5, .52], 2, .8, .12); return; } for (let i = 0; i < 6; i++) fx.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * rnd(.3, 2.2) + rnd(-.7, .7), vy: d[1] + rnd(-.2, 1.1), vz: d[2] * rnd(.3, 2.2) + rnd(-.7, .7), s0: .05, s1: rnd(.10, .24), c: [.34, .025, .02], a: .8, life: rnd(.25, .5), t: .5, g: 4, drag: 2, ty: 0, sd: Math.random(), rot: rnd(6) }); const r = rayWorld(...p, ...d, 2.4, null); if (r < 2.4 && HIT.s) addDecal(ATLAS.blood, add(p, d, r), HIT.n, .5, .5, rnd(6), .7); }
+function blood(p, d, t) { if (!cfg.blood) { dust(p, d.map(v => -v), [.5, .5, .52], 2, .8, .12); return; } for (let i = 0; i < 6; i++) fx.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * rnd(.3, 2.2) + rnd(-.7, .7), vy: d[1] + rnd(-.2, 1.1), vz: d[2] * rnd(.3, 2.2) + rnd(-.7, .7), s0: .05, s1: rnd(.10, .24), c: [.34, .025, .02], a: .8, life: rnd(.25, .5), t: .5, g: 4, drag: 2, ty: 0, sd: Math.random(), rot: rnd(6) }); const r = rayWorld(...p, ...d, 2.4, null); if (r < 2.4 && HIT.s) surfaceAt(add(p, d, r), [...HIT.n], d, (P, N) => { if (P) addDecal(ATLAS.blood, P, N, .5, .5, rnd(6), .7); }); }
 function tracer(a, b) { const L = len(sub(b, a)); if (L > 3 && Math.random() < .75) fx.push({ line: [a, norm(sub(b, a)), L], life: L / 170, t: L / 170, x: 0 }); }
 function spark(a, b) { let p = a; for (let i = 1; i <= 6; i++) { const q = add(a, sub(b, a), i / 6).map(v => v + rnd(-.08, .08)); fx.push({ bolt: [p, sub(q, p)], life: .1, t: .1 }); p = q; } }
 function shell(e, B) { const o = add(add([e.x, e.y + eyeOf(e), e.z], B.r, .16), B.f, .42); return { p: add(o, B.u, -.12), v: add(add(B.r.map(v => v * rnd(1.4, 2.4)), [0, 1, 0], rnd(1.2, 2.2)), B.f, rnd(-.4, .3)), a: rnd(6), t: 2.2, big: WEAPONS[held(e).id].pellets ? 1 : 0 }; }
-function explosionFx(p, k) {
+function explosionFx(p, k) { if (k > 1) smokeBlast(p[0], p[1], p[2], 7);
     lightsFx.push({ p: add(p, [0, 1, 0], .8), c: [46 * k + 14, 26 * k + 8, 10 * k + 3], r: 12 + 22 * k, t: .35, life: .35 }); fx.push(glow(p, 5 * k + 1, [10, 7, 4], .10));
     for (let i = 0; i < 26 + 50 * k; i++) { const d = norm([rnd(-1, 1), rnd(-.1, 1.1), rnd(-1, 1)]), v = rnd(2, 15) * (.5 + k * .6); fx.push({ x: p[0], y: p[1] + .2, z: p[2], vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, s0: .4 * (k + .4), s1: rnd(1.0, 2.4) * (k + .35), c: [2.1, 1.25, .62], a: -.7, life: rnd(.18, .55) * (.7 + k * .6), t: .6, g: -1, drag: 4.5, ty: 1, sd: Math.random() }); }
     for (let i = 0; i < 20 + 36 * k; i++) { const d = norm([rnd(-1, 1), rnd(0, 1.2), rnd(-1, 1)]), v = rnd(1, 9) * (.5 + k * .6), g = rnd(.10, .26); fx.push({ x: p[0], y: p[1] + .2, z: p[2], vx: d[0] * v, vy: d[1] * v * .8, vz: d[2] * v, s0: .5 * (k + .4), s1: rnd(1.6, 3.6) * (k + .35), c: [g, g * .92, g * .82], a: .62, life: rnd(.9, 2.6), t: 2.6, g: -.4, drag: 2.6, ty: 0, sd: Math.random(), rot: rnd(6) }); }
@@ -221,6 +227,7 @@ function startMatch(mySide, diff, length = 'normal', net = null, mode = 'bomb') 
     G.diff = DIFFICULTY[diff]; G.sides = [mySide, other(mySide)]; G.score = [0, 0]; G.streak = [0, 0]; G.round = 0; RULES.winRounds = MATCHES[length].win; RULES.halfAfter = MATCHES[length].half;
     const names = [...NAMES]; ents = [me]; const TS = teamSize(MAP.id, mode); for (let i = 1; i < TS * 2; i++) ents.push(mkEnt(names[i - 1], i < TS ? 0 : 1, i % 5)); bots = ents.slice(1);
 if (net) { const sq = [[me], []], it = [...NAMES]; for (const L of net.links) { const p = mkEnt(L.pal, L.team, 3); p.net = L; p.eq = L.eq; p.wear = L.wear; L.ent = p; sq[L.team].push(p); } const N = net.bots ? Math.max(TS, sq[0].length, sq[1].length) : 0; for (const q of [0, 1]) while (sq[q].length < N) sq[q].push(mkEnt(it.shift() || 'Bot', q, sq[q].length % 5)); ents = [...sq[0], ...sq[1]]; bots = ents.filter(e => e !== me && !e.net); }
+    if (isFFA()) { ents = [me, ...ents.filter(e => e !== me && e.net), ...bots]; ents.forEach((e, i) => { e.squad = i; }); G.sides = ents.map((e, i) => i % 2 ? other(mySide) : mySide); }
     earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; startRound();
 }
 // ================================================================ deathmatch
@@ -236,9 +243,9 @@ function dmSpawn(e, quiet) {
     const L = human ? e.load : { primary: taste(e, s, pick(['rifle', 'rifle', 'cheap', 'smg'])), pistol: taste(e, s, 'pistol') }; e.guns = { primary: L.primary ? dressGun(e, newGun(L.primary)) : null, pistol: dressGun(e, newGun(L.pistol)), knife: e.guns.knife || dressGun(e, newGun('knife')), zeus: null }; if (isLadder()) ladderKit(e); if (isMoon()) e.guns = { primary: dressGun(e, newGun('ssg08')), pistol: null, knife: e.guns.knife, zeus: null }; e.slot = bestSlot(e); if (bots.includes(e)) freshBot(e); if (e === me) { spec = null; hurtFrom = null; } if (NET.host && !quiet) netAll('spawn', ents.indexOf(e), r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), e.sp);
 }
 function dmStart() { G.phase = 'live'; G.t = G.dm.time; ents.forEach(e => { e.dead = true; }); ents.forEach(e => dmSpawn(e, true)); if (NET.host) netRoundOut(); announce(MODES[G.mode], startLine()); Sound.play('go'); }
-const startLine = () => isLadder() ? 'Every kill gives you the next gun' : G.mode === 'zone' ? `Hold the glowing ring. First team to ${G.dm.goal} points` : `First team to ${G.dm.goal} kills`;
+const startLine = () => isLadder() ? 'Every kill gives you the next gun' : G.mode === 'zone' ? `Hold the glowing ring. First team to ${G.dm.goal} points` : isFFA() ? `Everybody is an enemy. First to ${G.dm.goal} kills` : `First team to ${G.dm.goal} kills`;
 function dmTick(dt) { for (const e of ents) { if (e.safe > 0) e.safe -= dt; if (e.dead && e.deadT > DM_WAIT) dmSpawn(e); } if (G.mode === 'zone') zoneTick(dt); if (G.t <= 0 || Math.max(...G.score) >= G.dm.goal) { if (NET.host) netAll('dmover', G.score[0], G.score[1]); dmOver(); } }
-function dmOver() { G.phase = 'over'; G.t = 3.5; closeBuy(); const [a, b] = G.score, w_ = G.dm.winner; if (w_) announce(w_ === me ? 'You climbed the whole ladder' : `${w_.name} climbed the whole ladder`, `${a} to ${b}`); else announce(a > b ? 'Your team wins' : a < b ? 'The other team wins' : 'It is a draw', `${a} to ${b}`); Sound.play(a > b ? 'win' : 'lose'); }
+function dmOver() { G.phase = 'over'; G.t = 3.5; closeBuy(); const [a, b] = G.score, w_ = G.dm.winner; if (w_) announce(w_ === me ? 'You climbed the whole ladder' : `${w_.name} climbed the whole ladder`, `${a} to ${b}`); else if (isFFA()) { const L = ffaRank(); announce(L[0] === me ? 'You win' : `${L[0].name} wins`, L[0] === me ? `${me.kills} kills` : `You came ${nth(L.indexOf(me) + 1)} with ${me.kills}`); } else announce(a > b ? 'Your team wins' : a < b ? 'The other team wins' : 'It is a draw', `${a} to ${b}`); Sound.play(a > b ? 'win' : 'lose'); }
 function startRound() {
     if (NET.host && NET.on) netAdmitAll(); G.round++; G.phase = 'freeze'; G.t = RULES.freeze; G.clock = 0; G.bomb = null; G.last = null; drops = []; fx = []; shells = []; lightsFx = []; flying = []; smokes = []; fires.forEach(f => f.stop && f.stop()); fires = []; decoys = []; spec = null; hurtFrom = null; clearDecals(); $('banner').className = '';
     if (isDM()) { botsNewRound(); dmStart(); return; }
@@ -360,7 +367,7 @@ function dropHeld() { const s = me.slot; if (isDM()) return; if (NET.client) { i
 function specNext(step = 1) { const t = ents.filter(e => !e.dead && e.squad === me.squad && e !== me); spec = t.length ? t[(t.indexOf(spec) + step + t.length) % t.length] : null; }
 
 function update(dt) {
-    time += dt; if (G.phase === 'menu' || G.phase === 'end') return;
+    time += dt; if (G.phase === 'menu' || G.phase === 'end') return; trainTick();
     if (NET.client) netRoundTick(dt); else updateRound(dt); if (G.phase === 'end') return; updateMe(dt); if (NET.on) netPeople(dt); updateBots(dt); updateDrops(dt); updateNades(dt); updateFx(dt);
     ents.forEach(e => { if (e.dead) { e.hitFlash -= dt; if (e !== me) e.deadT += dt; } });
     if (me.dead && !isDM() && me.deadT > 1.8 && (!spec || spec.dead)) specNext(0); if (hurtFrom) { hurtFrom.t -= dt; if (hurtFrom.t <= 0) hurtFrom = null; }
@@ -381,7 +388,7 @@ function drawBody(e) {
     if (e.muzzle > 0 && W && !W.quiet && !W.melee) { const m = muzzleOf(e, basis(e.yaw, e.pitch)); R.parts.push([...m, .20, 1.5, 1.0, .45, -1, rnd(6), 0, 0, 2], [...m, .16, 3.0, 2.2, 1.2, -1, rnd(6), 0, 0, 1 + rnd(.9)]); R.lights.push({ p: m, c: [9, 6.4, 3], r: 7 }); }
 }
 function drawScene() {
-    R.queue.length = 0; R.hands.length = 0; R.parts.length = 0; R.lights.length = 0; R.smokes = smokes; const eye = me.dead ? spec : me; R.queue.push({ mesh: BULBMESH, M: ID }); if (G.phase === 'menu') return; drawFlames(); zoneDraw();
+    R.queue.length = 0; R.hands.length = 0; R.parts.length = 0; R.lights.length = 0; R.smokes = smokes; const eye = me.dead ? spec : me; R.queue.push({ mesh: BULBMESH, M: ID }); if (G.phase === 'menu') return; drawFlames(); landmarksDraw(); zoneDraw();
     ents.forEach(e => { if (e !== eye && !(e === me && !e.dead) && !(e.dead && e.deadT > 45)) drawBody(e); });
     ents.forEach(e => { const far = Math.hypot(e.x - cam.x, e.z - cam.z); if (e !== eye && e !== me && !e.dead && e.squad === me.squad && far > 1.5 && cfg.marks) R.queue.push({ mesh: MARK[side(e)], M: matB(basis(time, 0), [e.x, e.y + 2.0, e.z], clamp(far * .07, .35, 1.8)) }); });
     drops.forEach(d => { const B = basis(d.yaw, 0); if (d.kind === 'gun') pushGun(R.queue, d.gun.id, mat([0, 1, 0], B.r.map(v => -v), B.f, [d.x, d.y - .02, d.z]), {}, null, skinFor(d.gun)); else { pushGun(R.queue, d.kind, matB(B, [d.x, d.y, d.z], 1.15)); if (d.kind === 'bomb') led(d.x, d.y, d.z, B, time % 1 < .15 ? 'on' : 'off'); } });

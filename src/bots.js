@@ -8,10 +8,10 @@ const cellOf = v => clamp(Math.floor((v - NAV.o) / NAV.c), 0, NN - 1), posOf = i
 const canStep = (a, b) => !NAV.block[b] && NAV.h[b] - NAV.h[a] < .455 && NAV.h[a] - NAV.h[b] < 1.35;   // up a step, or down a ledge
 function buildNav() {
     NAV.block.fill(0);
-    const r = RAD + .05; for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = posOf(i), z = posOf(j), L = cellBoxes(x, z).filter(b => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1); let y = 0, again = true; while (again && y < 3) { again = false; for (const b of L) if (b.y0 < y + TALL && b.y1 > y + .02) { y = b.y1; again = true; } } NAV.h[j * NN + i] = y; if (y >= 3) NAV.block[j * NN + i] = 1; }
+    const r = RAD + .05; for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = posOf(i), z = posOf(j), L = cellBoxes(x, z).filter(b => !b.veil && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1); let y = 0, again = true; while (again && y < 3) { again = false; for (const b of L) if (b.y0 < y + TALL && b.y1 > y + .02) { y = b.y1; again = true; } } NAV.h[j * NN + i] = y; if (y >= 3) NAV.block[j * NN + i] = 1; }
     // keep only what you can actually walk to
     const seen = new Uint8Array(NN * NN), q = [cellAt(SPAWN.T.x, SPAWN.T.z)]; seen[q[0]] = 1; for (let k = 0; k < q.length; k++) { const c = q[k]; for (const d of [1, -1, NN, -NN]) { const t = c + d; if (t < 0 || t >= seen.length || seen[t] || !canStep(c, t)) continue; seen[t] = 1; q.push(t); } } for (let i = 0; i < seen.length; i++) if (!seen[i]) NAV.block[i] = 1;
-    for (let j = 1; j < NN - 1; j++) for (let i = 1; i < NN - 1; i++) { const c = j * NN + i; let near = 0; for (const d of [1, -1, NN, -NN, NN + 1, NN - 1, -NN + 1, -NN - 1]) if (NAV.block[c + d] || Math.abs(NAV.h[c + d] - NAV.h[c]) > .5) near = 1; NAV.cost[c] = near ? 1.8 : 1; }   // prefer not to scrape along walls
+    for (let j = 1; j < NN - 1; j++) for (let i = 1; i < NN - 1; i++) { const c = j * NN + i; let near = 0; for (const d of [1, -1, NN, -NN, NN + 1, NN - 1, -NN + 1, -NN - 1]) if (NAV.block[c + d] || Math.abs(NAV.h[c + d] - NAV.h[c]) > .5) near = 1; NAV.cost[c] = near ? 1.8 : 1; if (MAP.flow || MAP.train) { const p = { x: posOf(i), z: posOf(j), y: NAV.h[c] }, q = flowAt(p); if (q) NAV.cost[c] *= q.kind === 'water' ? 1.45 : 1.15; if (onTrack(p.x, p.z)) NAV.cost[c] *= 1.6; } }   // prefer not to scrape along walls
 }
 const walkable = (x, z) => !NAV.block[cellAt(x, z)], heightAt = (x, z) => NAV.h[cellAt(x, z)];
 function nearestOpen(x, z, y) { const ci = cellOf(x), cj = cellOf(z); for (let r = 0; r < 16; r++) { let best = -1, bd = 1e9; for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= NN || j >= NN || Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || NAV.block[j * NN + i] || (y !== undefined && Math.abs(NAV.h[j * NN + i] - y) > .5)) continue; const d = Math.hypot(posOf(i) - x, posOf(j) - z); if (d < bd) { bd = d; best = j * NN + i; } } if (best >= 0) return best; } return cj * NN + ci; }
@@ -47,7 +47,7 @@ function findSpots() {
     FROM_T = distField(SPAWN.T); FROM_CT = distField(SPAWN.CT);
     const sees = spotSees;
     SITES.forEach(s => {
-        const list = []; for (let x = s.x - 11; x <= s.x + 11; x += 1) for (let z = s.z - 9; z <= s.z + 12; z += 1) if (Math.hypot(x - s.x, z - s.z) > 2 && walkable(x, z) && clearLine(x, heightAt(x, z) + EYE, z, ...MAP.look[s.id])) list.push({ x, z });
+        const list = []; for (let x = s.x - 11; x <= s.x + 11; x += 1) for (let z = s.z - 9; z <= s.z + 12; z += 1) if (Math.hypot(x - s.x, z - s.z) > 2 && walkable(x, z) && !flowAt({ x, z, y: heightAt(x, z) }) && !onTrack(x, z) && clearLine(x, heightAt(x, z) + EYE, z, ...MAP.look[s.id])) list.push({ x, z });
         // good spots are tight: they watch the entrance but can only be seen from a few places, so attackers walk in one at a time
         const best = (S, D, ways) => {
             const lim = D[nearestOpen(s.x, s.z + (s.mark || 0), s.y)] + 2, from = []; for (let j = 0; j < NN; j += 4) for (let i = 0; i < NN; i += 4) { const c = j * NN + i, x = posOf(i), z = posOf(j); if (!NAV.block[c] && D[c] < lim && Math.hypot(x - s.x, z - s.z) < 34 && Math.hypot(x - s.x, z - s.z) > 9) from.push({ x, z }); } const out = [];
@@ -62,8 +62,8 @@ function findSpots() {
 
 // ================================================================ team plans
 // every walkable place with some room around it: where people can appear in deathmatch
-const OPEN = []; function findOpen() { OPEN.length = 0; for (let j = 2; j < NN - 2; j += 3) for (let i = 2; i < NN - 2; i += 3) { const c = j * NN + i; let ok = !NAV.block[c] && NAV.cost[c] === 1; for (const d of [2, -2, 2 * NN, -2 * NN]) if (NAV.block[c + d]) ok = false; if (ok) OPEN.push({ x: posOf(i), z: posOf(j), y: NAV.h[c] }); } }
-const freshBot = b => Object.assign(b, { tgt: null, react: 0, err: 0, lookAt: null, path: null, goal: null, goalT: 0, think: rnd(.3), spot: null, spotT: 0, stuck: 0, burst: 0, strafe: 1, strafeT: 0, aware: false, rotate: 0, lost: null, shopAt: rnd(.4, 5), inside: false, plantAt: null, jx: rnd(-1.5, 1.5), jz: rnd(-1.5, 1.5), aimPt: null, pathFor: null, repath: 0, lookT: 0, pi: 0, lostT: 0, via: null, waited: 0, hide: null, hideT: 0, nadeT: rnd(1, 5), throwing: null, way: Math.random() < .7 ? 0 : 1, lane: null, legs: [], duty: null, push: null, re: null, outside: null, tapT: 0, tapped: false, haltT: rnd(3, 9), haltL: 1, sit: false, held: false, jig: 1, tempo: rnd(.93, 1.03), checking: null, goAt: 0, slowStart: 0 }, { roam: null, see: new Map(), scanT: 0, know: null, heardT: 0, tip: null, chase: false, peek: null, peekT: rnd(1, 3), alts: null, altT: rnd(2, 5), alt: null, pause: 0, dry: 0, stepT: 0, blindTo: null });
+const OPEN = []; function findOpen() { OPEN.length = 0; for (let j = 2; j < NN - 2; j += 3) for (let i = 2; i < NN - 2; i += 3) { const c = j * NN + i; let ok = !NAV.block[c] && NAV.cost[c] === 1; for (const d of [2, -2, 2 * NN, -2 * NN]) if (NAV.block[c + d]) ok = false; if (ok && onTrack(posOf(i), posOf(j))) ok = false; if (ok) OPEN.push({ x: posOf(i), z: posOf(j), y: NAV.h[c] }); } }
+const freshBot = b => Object.assign(b, { tgt: null, react: 0, err: 0, lookAt: null, path: null, goal: null, goalT: 0, think: rnd(.3), spot: null, spotT: 0, stuck: 0, burst: 0, strafe: 1, strafeT: 0, aware: false, rotate: 0, lost: null, shopAt: rnd(.4, 5), inside: false, plantAt: null, jx: rnd(-1.5, 1.5), jz: rnd(-1.5, 1.5), aimPt: null, pathFor: null, repath: 0, lookT: 0, pi: 0, lostT: 0, via: null, waited: 0, hide: null, hideT: 0, nadeT: rnd(1, 5), throwing: null, way: Math.random() < .7 ? 0 : 1, lane: null, legs: [], duty: null, push: null, re: null, outside: null, tapT: 0, tapped: false, help: null, haltT: rnd(3, 9), haltL: 1, sit: false, held: false, jig: 1, tempo: rnd(.93, 1.03), checking: null, goAt: 0, slowStart: 0 }, { roam: null, see: new Map(), scanT: 0, know: null, heardT: 0, tip: null, chase: false, peek: null, peekT: rnd(1, 3), alts: null, altT: rnd(2, 5), alt: null, pause: 0, dry: 0, stepT: 0, blindTo: null });
 // a place a few steps away where `t` can't see you, for reloading or when you are hurt
 function coverFrom(b, t) { let best = null, bs = 1e9; const y = heightAt(b.x, b.z); for (let i = 0; i < 20; i++) { const a = i * 2.4, r = 1.6 + (i % 5) * 1.1, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (!walkable(x, z) || Math.abs(heightAt(x, z) - y) > .5 || !straight(b.x, b.z, x, z, b.y)) continue; if (sight(t, x, y + 1.35, z)) continue; const s = r + (flat({ x, z }, t) < 5 ? 6 : 0); if (s < bs) { bs = s; best = { x, z }; } } return best; }
 const smart = k => Math.random() < G.diff.brain * k;
@@ -119,7 +119,7 @@ function corner(b, x, z) {
 // a noise, a shout from a friend: turn to where it will come from, and remember it
 function alertBot(b, x, z, t = 1.4, fast = true) { b.know = { x, z, t: time }; if (b.tgt || (b.work && b.work.kind === 'defuse')) return; const c = corner(b, x, z); b.lookAt = { x: c.x, z: c.z, t, fast }; b.peek = null; b.alt = null; }
 function hear(b, x, z, blur, t) { if (b.dead || b.tgt || time - b.heardT < .7) return; b.heardT = time; alertBot(b, x + rnd(-blur, blur), z + rnd(-blur, blur), t); }
-function noticeHit(b, by) { if (b === me || b.tgt) return; b.lookAt = { x: by.x, z: by.z, t: 1.6, fast: true }; b.know = { x: by.x, z: by.z, t: time }; }
+function noticeHit(b, by) { shotAt(b, by); if (b === me || b.net || b.tgt) return; b.lookAt = { x: by.x, z: by.z, t: 1.6, fast: true }; b.know = { x: by.x, z: by.z, t: time }; }
 function heardShot(e) {
     // a real player on the same team is shooting at something: friends close by look where he aims
     if ((e === me || e.net) && !e.dead) { const L = Math.min(34, rayWorld(e.x, e.y + eyeOf(e), e.z, Math.sin(e.yaw), 0, -Math.cos(e.yaw), 34)) - .6, x = e.x + Math.sin(e.yaw) * L, z = e.z - Math.cos(e.yaw) * L; for (const m of bots) if (m !== e && !m.dead && m.squad === e.squad && !m.tgt && flat(m, e) < 20 && !m.tip && !(m.know && time - m.know.t < 1.5) && smart(.8)) m.tip = { x, z, at: time + rnd(.2, .5), chase: false }; }
@@ -134,7 +134,7 @@ function lookAround(b) {
     if (b.tip && time >= b.tip.at) { const p = b.tip; b.tip = null; if (!b.tgt) { alertBot(b, p.x, p.z, 1.8); if (p.chase && (!b.lost || b.lostT < -1)) { b.lost = { x: p.x, z: p.z }; b.lostT = 0; b.chase = true; } } }
     let best = null, bs = 1e9, hint = null, hn = .45;
     for (const o of ents) {
-        if (o.dead || side(o) === side(b)) continue; const d = flat(o, b), v = Math.hypot(o.vx, o.vz), cur = o === b.tgt; if (d > 60) continue;
+        if (o.dead || o.squad === b.squad) continue; const d = flat(o, b), v = Math.hypot(o.vx, o.vz), cur = o === b.tgt; if (d > 60) continue;
         // running can be heard, walking and crouching can't
         if (!b.tgt && o.onGround && v > 3.6 && d < 10 + 5 * k && Math.random() < .3 * k) hear(b, o.x, o.z, d * .1, 1.3);
         // straight ahead you notice people at once, out of the corner of your eye it takes a moment: longer when they are far away or stand still
@@ -181,7 +181,7 @@ const edgeOf = b => (isDM() ? .85 : side(b) === 'CT' ? G.diff.edge * (MAP.edge |
 function hunt(b, p, r) { if (!b.chase || !b.lost || b.tgt) return null; if (b.lostT > 0) return null; if (b.lostT < -5 || flat(b, b.lost) < 2.2 || (p && flat(b.lost, p) > r)) { b.chase = false; return null; } return { x: b.lost.x, z: b.lost.z, r: 2, rush: true, look: b.lost }; }
 function decide(b) {
     if (isDM()) return dmDecide(b);
-    const s = side(b), B = G.bomb; b.goalT = rnd(.25, .5);
+    const s = side(b), B = G.bomb; b.goalT = rnd(.25, .5); { const h = helpMove(b); if (h) return h; }
     const holdAt = id => { if (!b.spot || b.spotId !== id || b.spotT <= 0) takeSpot(b, id); return { x: b.spot.x, z: b.spot.z, r: .5, look: b.spot.look }; };
     if (B && !B.done) {
         if (s === 'T') {
@@ -294,4 +294,4 @@ function botThink(b, dt) {
     fall(b, dt); b.step += Math.hypot(b.vx, b.vz) * dt; strideOf(b, Math.hypot(b.vx, b.vz) > 2.9);
 }
 function mateInWay(b, d) { const f = basis(b.yaw, 0).f; return ents.some(o => { if (o === b || o.dead || o.squad !== b.squad) return false; const x = o.x - b.x, z = o.z - b.z, al = x * f[0] + z * f[2]; return al > 0 && al < d && Math.abs(x * f[2] - z * f[0]) < .45; }); }
-function updateBots(dt) { for (const b of bots) if (!b.dead) botThink(b, dt); }
+function updateBots(dt) { if (!NET.client) teamSpots(dt); for (const b of bots) if (!b.dead) botThink(b, dt); }
