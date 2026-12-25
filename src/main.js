@@ -47,7 +47,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { isDown[e.code] = false; release(e.code); });
 addEventListener('mousedown', e => { if (!paused && !PHONE) press('Mouse' + e.button); }); addEventListener('mouseup', e => PHONE || release('Mouse' + e.button));
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('wheel', e => { if (paused || buyOpen || me.dead) return; const s = ['primary', 'pistol', 'knife', 'nade', 'bomb'].filter(k => hasSlot(me, k)), i = s.indexOf(me.slot); switchTo(me, s[(i + (e.deltaY > 0 ? 1 : -1) + s.length) % s.length]); }, { passive: true });
+// Ctrl is crouch: without the first part, crouching and scrolling to another gun makes the browser zoom the page
+addEventListener('wheel', e => { if (e.ctrlKey && !paused && G.phase !== 'menu' && G.phase !== 'end') e.preventDefault(); if (paused || buyOpen || me.dead) return; const s = ['primary', 'pistol', 'knife', 'nade', 'bomb'].filter(k => hasSlot(me, k)), i = s.indexOf(me.slot); switchTo(me, s[(i + (e.deltaY > 0 ? 1 : -1) + s.length) % s.length]); }, { passive: false });
 addEventListener('mousemove', e => {
     if (paused || PHONE) return; if (buyOpen) { if (locked) moveCursor(e.movementX, e.movementY); else moveCursor(e.clientX, e.clientY, true); return; }
     if (!locked || me.dead || Math.abs(e.movementX) > 900) return; const k = cfg.sens * .022 * DEG * (scoped() ? cfg.zoomSens * Math.tan(cam.fov / 2) / Math.tan(vfov(cfg.fov) / 2) : 1); me.yaw += e.movementX * k; me.pitch = clamp(me.pitch - e.movementY * k * (cfg.invert ? -1 : 1), -1.5, 1.5);
