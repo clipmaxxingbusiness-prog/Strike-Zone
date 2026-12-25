@@ -176,3 +176,8 @@ table.sb{border-collapse:collapse;font-size:16px;width:600px}.sb th{font-weight:
 .phone #menu.pause{backdrop-filter:none;background:rgba(14,17,21,.93)}.phone .pzr,.phone .crewlist,.phone .solo .scroll{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 
 .low .sb.ffa{grid-column:1/-1}
+/* the console */
+#con{position:fixed;left:0;right:0;top:0;z-index:40;display:none;background:rgba(10,13,17,.95);color:#e8edf2;border-bottom:1px solid rgba(255,255,255,.18);font:16px/1.45 ui-monospace,Consolas,Menlo,monospace;padding:14px 18px;user-select:text;-webkit-user-select:text;cursor:default}
+#con.on{display:block}#con .out{height:min(300px,38vh);overflow:auto;touch-action:pan-y}#con p{margin:0;white-space:pre-wrap}#con p.me{color:#8fc7ff}
+#con form{display:flex;gap:8px;margin-top:10px}#con input{flex:1;min-width:0;font:inherit;color:#fff;background:#1a2028;border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:9px 12px;pointer-events:auto}#con input:focus{outline:2px solid #8fc7ff;outline-offset:1px}#con button{font:inherit;color:#fff;background:#2b3441;border:0;border-radius:6px;padding:9px 16px;min-height:44px}
+#menu .acts button kbd,.rollbox button kbd{font-size:.72em;margin:0 0 0 8px;vertical-align:.08em;background:rgba(0,0,0,.28)}
