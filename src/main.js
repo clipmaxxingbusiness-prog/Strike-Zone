@@ -11,7 +11,7 @@ function aimCamera(dt) {
 }
 function frame(now) {
     const real = (now - t0) / 1000, dt = Math.min(.05, real); t0 = now; fpsN++; fpsT += real; if (fpsT > .5) { if (cfg.fps) $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; }
-    if (PHONE) touchShow();
+    if (PHONE) touchShow(); Sound.tick();
     if (G.phase === 'menu') { time += dt; menuScene(dt); R.white = 0; }
     else { if (NET.on) { if (PHONE && !paused) touchFrame(dt); netSteps(now); } else if (!paused) { const fast = me.dead && !isDM() && me.deadT > .8 && act.jump && G.phase === 'live' ? 4 : 1; if (PHONE) touchFrame(dt); for (let i = 0; i < fast; i++) update(dt); } if (G.phase === 'freeze') warmSkins(); aimCamera(dt); drawScene(); const b = me.dead ? (spec ? 0 : me.blind) : me.blind; R.white = clamp(b / 1.5, 0, 1) ** 1.5; R.studio = false; }
     R.frame({ o: [cam.x, cam.y, cam.z], B: basis(cam.yaw, cam.pitch), fov: cam.fov }, time); if (G.phase !== 'menu' && G.phase !== 'end') drawHud(); autoQuality(real); requestAnimationFrame(frame);
@@ -30,7 +30,7 @@ function press(code) {
 function doAct(a) {
     if (me.dead && a === 'fire') return specNext(); act[a] = true; const slot = { slot1: 'primary', slot2: 'pistol', slot5: 'bomb' }[a], nade = { nadeHe: 'he', nadeFlash: 'flash', nadeSmoke: 'smoke', nadeDecoy: 'decoy' }[a];
     if (a === 'fire') trig = true; else if (a === 'alt') zoomStep(); else if (a === 'buy') { if (buyOpen) closeBuy(); else openBuy(); } else if (slot) switchTo(me, slot); else if (a === 'slot3') switchTo(me, me.slot === 'knife' && me.guns.zeus ? 'zeus' : 'knife'); else if (a === 'slot4') cycleNade(); else if (nade && me.nades.includes(nade)) switchTo(me, 'nade', nade); else if (a === 'nadeFire') { const f = me.nades.find(x => NADES[x].fire); if (f) switchTo(me, 'nade', f); }
-    else if (a === 'reload' && !me.dead) startReload(me); else if (a === 'last') switchTo(me, hasSlot(me, me.last) ? me.last : bestSlot(me)); else if (a === 'drop' && !me.dead && !me.work) dropHeld(); else if (a === 'use') pressUse(); else if (a === 'mute') announce(Sound.toggle() ? 'Sound off' : 'Sound on');
+    else if (a === 'reload' && !me.dead) startReload(me); else if (a === 'last') switchTo(me, hasSlot(me, me.last) ? me.last : bestSlot(me)); else if (a === 'drop' && !me.dead && !me.work) dropHeld(); else if (a === 'use') pressUse(); else if (a === 'inspect') startInspect(); else if (a === 'mute') announce(Sound.toggle() ? 'Sound off' : 'Sound on');
 }
 const release = code => { const a = Object.keys(binds).find(k => binds[k] === code); if (a) act[a] = false; };
 // right-click: first zoom, second zoom, back to normal

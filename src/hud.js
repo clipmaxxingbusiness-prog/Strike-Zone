@@ -64,7 +64,7 @@ function drawBuyTouch() {
     if (buyCol < 0) buyCol = lastCat; if (!colItems(buyCol).length) buyCol = SHOP.findIndex((c, i) => colItems(i).length); const left = Math.max(0, Math.ceil(buyTimeLeft())), it = hover && ITEM(hover);
     setHTML('buyhead', `<div class="cats">${SHOP.map((c, i) => !colItems(i).length ? '' : `<button data-cat="${i}" class="${i === buyCol ? 'on' : ''}">${c.title}</button>`).join('')}</div><button class="go" data-shut="1">Done</button>`);
     setHTML('buycols', colItems(buyCol).map(id => { const own = owned(me, id), back = canRefund(me, id), p = priceOf(me, id), k = refundKey(id), old = WEAPONS[id] && me.bought[k] && !me.bought[k].used ? me.bought[k].paid : 0, n = NADES[id] ? nadeCount(me, id) : 0, full = NADES[id] && me.nades.length >= NADE_LIMIT; return `<div data-id="${id}" class="it${own || n ? ' own' : ''}${!own && (p > me.money + old || full) ? ' poor' : ''}"><div class="n">${ITEM(id).name}${n ? ` ×${n}` : ''}</div>${pic(id)}${back ? `<button data-sell="${id}">Sell</button>` : `<div class="p">${own ? 'Owned' : p ? money(p) : 'Free'}</div>`}</div>`; }).join(''));
-    setHTML('buyinfo', `${isDM() ? '<b class="cash">Free</b>' : `<b class="cash">${money(me.money)}</b><span class="${left < 6 ? 'late' : ''}">${left} s left</span>`}<div class="d">${buyMsg ? `<b class="err">${buyMsg}</b>` : it ? `<b>${it.name}</b> ${it.about}` : isDM() ? 'Tap a gun to take it' : 'Tap to buy'}</div>`);
+    setHTML('buyinfo', `${isDM() ? '<b class="cash">Free</b>' : `<b class="cash">${money(me.money)}</b><span class="${left < 6 ? 'late' : ''}">${left} s left</span>`}<div class="d">${buyMsg ? `<b class="err">${buyMsg}</b>` : it ? `<b>${it.name}</b> ${it.about}${rewardLine(it)}` : isDM() ? 'Tap a gun to take it' : 'Tap to buy'}</div>`);
 }
 $('buy').addEventListener('click', e => { if (!PHONE || !buyOpen) return; const q = a => e.target.closest(a), c = q('[data-cat]'), s = q('[data-sell]'), it = q('.it'); if (c) { lastCat = buyCol = +c.dataset.cat; hover = null; Sound.play('tick'); drawBuy(); } else if (q('[data-shut]')) closeBuy(); else if (s) sellBack(s.dataset.sell); else if (it) { hover = it.dataset.id; if (!NADES[hover] && owned(me, hover)) { drawBuy(); return; } buyMsg = buy(me, hover); buyMsgT = time + 2.5; Sound.play(buyMsg ? 'no' : 'buy'); drawBuy(); } });
 function drawBuy() {
@@ -76,8 +76,15 @@ function drawBuy() {
         return `<div data-id="${id}" class="it${hover === id ? ' hov' : ''}${own || n ? ' own' : ''}${!own && (p > me.money + old || full) ? ' poor' : ''}"><div class="n">${buyCol === i ? `<kbd>${j + 1}</kbd>` : ''}${ITEM(id).name}${n ? ` ×${n}` : ''}</div>${pic(id)}<div class="p">${own ? (back ? 'Sell back' : 'Owned') : p ? money(p) : 'Free'}</div></div>`;
     }).join('')}</div>`).join(''));
     const it = hover && ITEM(hover), W = hover && WEAPONS[hover];
-    setHTML('buyinfo', `<div class="d">${buyMsg ? `<b class="err">${buyMsg}</b>` : it ? `<b>${it.name}</b>${it.about}${W && W.scope ? ' Right-click zooms, right-click again zooms closer.' : ''}` : isDM() ? 'Click a gun to take it, or press a column number and then a gun number.' : `Grenades: ${me.nades.length} of ${NADE_LIMIT}. Point at something to see what it does, or press a column number and then an item number.`}</div>` + (W && !W.zap ? statBars(W) : ''));
+    setHTML('buyinfo', `<div class="d">${buyMsg ? `<b class="err">${buyMsg}</b>` : it ? `<b>${it.name}</b>${it.about}${W && W.scope ? ' Right-click zooms, right-click again zooms closer.' : ''}${rewardLine(it)}` : isDM() ? 'Click a gun to take it, or press a column number and then a gun number.' : `Grenades: ${me.nades.length} of ${NADE_LIMIT}. Point at something to see what it does, or press a column number and then an item number.`}</div>` + (W && !W.zap ? statBars(W) : ''));
 }
+
+// "+$600, MP9 kill": what a kill just paid you
+const killWord = wid => ({ he: 'Grenade', molotov: 'Fire', incend: 'Fire', knife: 'Knife', bomb: 'Bomb' })[wid] || (ITEM(wid) || {}).name || '';
+function killPay(wid, I, foe, head) {
+    if (!foe || !I) return; const n = isDM() ? dmCoins(I) + (head ? 2 : 0) : I.reward || 0; if (!n) return; const el = document.createElement('div'); el.innerHTML = `<b>+${isDM() ? '<i class="coin"></i>' + n : money(n)}</b> ${killWord(wid)} kill`; const box = $('pay'); box.prepend(el); while (box.children.length > 3) box.lastChild.remove(); setTimeout(() => el.classList.add('go'), 2000); setTimeout(() => el.remove(), 2500); Sound.play('cash');
+}
+const rewardLine = W => !W || !W.reward ? '' : isDM() ? ` <u>${dmCoins(W)} coins per kill</u>` : ` <u>${money(W.reward)} per kill</u>`;
 
 // ================================================================ refreshed every frame
 function pips(q) { return ents.filter(e => e.squad === q).map(e => `<i${e.dead ? ' class="x"' : ''}></i>`).join(''); }

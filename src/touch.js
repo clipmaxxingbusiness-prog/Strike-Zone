@@ -40,7 +40,7 @@ function fingerDown(e, id, now) {
     const p = spot(e), pad = e.target.closest('[data-tb]'), gun = e.target.closest('#guns [data-n],#guns [data-s]'), f = { x: p.x, y: p.y, sx: p.x, sy: p.y, t: now };
     if (pad) { f.pad = pad.dataset.tb; fingers.set(id, f); padDown(f.pad, f); return; }
     if (me.dead) { f.dead = true; f.wall = performance.now(); fingers.set(id, f); return; }
-    if (gun) { if (gun.dataset.n) { if (me.nades.includes(gun.dataset.n)) switchTo(me, 'nade', gun.dataset.n); } else switchTo(me, gun.dataset.s); return; }
+    if (gun) { if (gun.dataset.n) { if (me.slot === 'nade' && me.nade === gun.dataset.n) startInspect(); else if (me.nades.includes(gun.dataset.n)) switchTo(me, 'nade', gun.dataset.n); } else if (me.slot === gun.dataset.s) startInspect(); else switchTo(me, gun.dataset.s); return; }
     if (p.x < VIEW.w * .40 && ![...fingers.values()].some(q => q.stick)) { if (runLock) lockRun(false); f.stick = true; f.sx = Math.max(p.x, 60); f.sy = Math.min(p.y, VIEW.h - 56); const s = $('stick'); s.style.left = f.sx + 'px'; s.style.top = f.sy + 'px'; s.style.bottom = 'auto'; s.className = 'on'; moveStick(f, p); } else f.look = true;
     fingers.set(id, f);
 }

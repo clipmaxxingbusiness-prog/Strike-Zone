@@ -165,7 +165,7 @@ function lampGrid() {
 // ================================================================ the list of maps
 const MAPS = {
     sahil: {
-        name: 'Sahil', about: 'Desert town: long lanes, a market hall and tunnels', wall: 'town', seed: 7, edge: .73,
+        name: 'Sahil', about: 'Desert town: long lanes, a market hall and tunnels', wall: 'town', seed: 7, edge: 1.02,
         sites: [{ id: 'A', x: 35, z: -25, w: 13, d: 11, y: .9 }, { id: 'B', x: -35, z: -25, w: 13, d: 12, y: 0, mark: 4.4 }],
         spawn: { T: { x: 0, z: 37, yaw: 0 }, CT: { x: 0, z: -37.5, yaw: Math.PI } }, buy: { T: [-16, 29.5, 16, 43], CT: [-14, -43, 14, -31.5] },
         places: [['T spawn', -14, 30, 14, 42], ['CT spawn', -12, -42, 12, -32], ['A site', 24, -34, 44, -12], ['B site', -44, -34, -24, -14], ['Long', 34, -12, 46, 40], ['Short', 6, -14, 27, 7], ['Mid', -6, -32, 6, 26], ['Market', 6, 12, 34, 20], ['Tunnels', -42, -14, -32, 14], ['Arcade', -26, -14, -6, 5], ['Yard', -46, 14, -36, 40], ['Underpass', -36, 15, -6, 22]],

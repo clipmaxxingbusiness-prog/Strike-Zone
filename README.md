@@ -8,9 +8,11 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 
 ## What's in it
 
-- **Bomb defusal** with rounds, money and a buy menu, and **deathmatch** with every gun for free
+- **Casual:** bomb defusal with rounds, money and a buy menu, on the map you pick
+- **Competitive:** the same rules against hard bots on a random map
+- **Deathmatch** with every gun for free
 - **Five maps:** Sahil (desert town), Serpent (jungle temple), Frostport (snowy harbor), Vigna (Italian hill town) and Depot (small freight yard for 1v1)
-- **Bots** in three difficulties
+- **Bots** in three difficulties that see, hear and warn each other
 - **Play with a friend:** 1v1, with bots on both teams, or together against bots
 - All the guns and grenades, 200 skins and five cases, paid with play money only
 
@@ -24,6 +26,7 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 | Ctrl or C | crouch |
 | R | reload |
 | E | plant, defuse, pick up |
+| F | look at your weapon |
 | B | buy menu |
 | Tab | scores |
 | Esc | pause |
@@ -45,4 +48,4 @@ cd src
 python3 build.py ../index.html
 ```
 
-Most numbers (damage, prices, round times, difficulty) are in `src/data.js`.
+Most numbers (damage, prices, money per kill, round times, difficulty) are in `src/data.js`. The sounds are made in `src/synth.js`.
