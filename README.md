@@ -10,18 +10,18 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 
 - **Casual:** bomb defusal with rounds, money and a buy menu, on the map you pick
 - **Competitive:** the same rules against hard bots on a random map
-- **Deathmatch** with every gun for free
-- **Five maps:** Sahil (desert town), Serpent (jungle temple), Frostport (snowy harbor), Vigna (Italian hill town) and Depot (small freight yard for 1v1)
+- **Deathmatch**, **Gun Ladder** (every kill gives you the next gun), **Hot Zone** (hold the moving ring) and **Moon Shots** (low gravity, sniper rifles)
+- **Eleven maps:** Sahil, Serpent, Frostport, Vigna, Depot, Brugg, Redrock, Lantern, Corvin, Transit and Palmera
 - **Bots** in three difficulties that see, hear and warn each other
-- **Play with a friend:** 1v1, with bots on both teams, or together against bots
-- All the guns and grenades, 200 skins and five cases, paid with play money only
+- **Play with friends:** up to 10 people, bots fill the empty places
+- **Agents, 359 skins, ten cases and ten kinds of knives**, paid with play money only
 
 ## Controls (computer)
 
 | Key | Does |
 | --- | --- |
 | W A S D | move |
-| Mouse | look, left click to shoot, right click for the scope |
+| Mouse | look, left click to shoot, right click for the scope or a heavy stab |
 | Space | jump |
 | Ctrl or C | crouch |
 | R | reload |
@@ -33,9 +33,19 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 
 You can change all of these in Settings.
 
-## Playing with a friend
+## Playing with friends
 
-You both open the link. One of you picks **Play with a friend**, then **Create a match**, and sends the 5-letter code to the other. The two devices then talk to each other directly. The free public [PeerJS](https://peerjs.com) server only introduces them. If it won't connect, try another Wi-Fi or a phone hotspot.
+Everybody opens the link. One of you picks **Play with friends**, then **Create a match**, and sends the 5-letter code to the others. The devices then talk to each other directly. The free public [PeerJS](https://peerjs.com) server only introduces them. If it won't connect, try another Wi-Fi or a phone hotspot.
+
+## Playing on one network, for example at school
+
+One computer runs a small server, everybody else only needs a browser on the same network. No internet needed.
+
+1. Install [Node.js](https://nodejs.org) on that computer.
+2. Put `index.html` (the game), `server/server.js` and `server/start-server.bat` into one folder and open `start-server.bat` (or run `node server.js`).
+3. It shows an address like `http://192.168.1.20:8080`. Everybody opens that address in Chrome.
+
+Ask before you do this on a school network. Some networks stop devices from seeing each other, then it cannot work there.
 
 Skins and coins are saved in your browser, so they don't move between devices.
 

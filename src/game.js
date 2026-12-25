@@ -10,11 +10,13 @@ const RAD = .35, TALL = 1.78, EYE = 1.6, RUN = 5.4, STEP = .46;
 const eyeOf = e => EYE - .52 * (e.cr || 0), tallOf = e => TALL - .48 * (e.cr || 0);   // cr = how far down you are crouched, 0 to 1
 const hits = (x, y, z, tall = TALL) => { for (const b of cellBoxes(x, z)) if (x + RAD > b.x0 && x - RAD < b.x1 && z + RAD > b.z0 && z - RAD < b.z1 && y + tall > b.y0 && y < b.y1 - 1e-4) return true; return false; };
 const topUnder = (x, z, y, r = RAD) => { let g = 0; for (const b of cellBoxes(x, z)) if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= y + 1e-3 && b.y1 > g) g = b.y1; return g; };
+// one footstep every two metres or so, never quite the same length; quiet = sneaking
+function strideOf(e, loud) { if (e.step - (e.stepS || 0) > (e.strideL || 2)) { e.stepS = e.step; e.strideL = rnd(1.88, 2.22); if (loud) Sound.at('step', e); } }
 function slide(e, dx, dz) {   // walk, going up small steps and staying on the ground going down
     for (const [ax_, d] of [['x', dx], ['z', dz]]) { if (!d) continue; const nx = ax_ === 'x' ? e.x + d : e.x, nz = ax_ === 'z' ? e.z + d : e.z; if (!hits(nx, e.y, nz, tallOf(e))) { e.x = nx; e.z = nz; } else if (e.onGround) { const g = topUnder(nx, nz, e.y + STEP); if (g > e.y && !hits(nx, g, nz, tallOf(e))) { e.x = nx; e.z = nz; e.lift = (e.lift || 0) - (g - e.y); e.y = g; } } }
     if (e.onGround && e.vy <= 0) { const g = topUnder(e.x, e.z, e.y + .01); if (g < e.y && e.y - g <= STEP) { e.lift = (e.lift || 0) + (e.y - g); e.y = g; } }
 }
-function fall(e, dt) { e.vy -= 22 * dt; const ny = e.y + e.vy * dt; if (e.vy <= 0) { const g = topUnder(e.x, e.z, e.y + .02); if (ny <= g) { e.y = g; if (!e.onGround && e.vy < -5) Sound.at('land', e); e.vy = 0; e.onGround = true; return; } } else if (hits(e.x, ny, e.z, tallOf(e))) { e.vy = 0; return; } e.y = ny; e.onGround = false; }
+function fall(e, dt) { e.vy -= gravity() * dt; const ny = e.y + e.vy * dt; if (e.vy <= 0) { const g = topUnder(e.x, e.z, e.y + .02); if (ny <= g) { e.y = g; if (!e.onGround && e.vy < -5) Sound.at('land', e); e.vy = 0; e.onGround = true; return; } } else if (hits(e.x, ny, e.z, tallOf(e))) { e.vy = 0; return; } e.y = ny; e.onGround = false; }
 // crouching is gradual; in the air it pulls your feet up, so you can jump onto higher crates
 function crouchTo(e, want, dt) {
     const old = e.cr || 0; if (!want && old > 0 && hits(e.x, e.y, e.z)) want = 1; const cr = clamp(old + clamp((want ? 1 : 0) - old, -dt * 7, dt * 7), 0, 1); if (cr === old) return; const d = (cr - old) * .42;
@@ -31,6 +33,8 @@ const side = e => G.sides[e.squad];
 const held = e => e.slot === 'bomb' || e.slot === 'nade' ? null : e.guns[e.slot];       // the gun in hand, or null for bomb and grenades
 const heldW = e => { const g = held(e); return g ? WEAPONS[g.id] : null; };
 const heldId = e => e.slot === 'bomb' ? 'bomb' : e.slot === 'nade' ? e.nade || 'knife' : (e.guns[e.slot] || e.guns.knife).id;
+// who somebody looks like: the agent they wear on this side, or an ordinary soldier
+const lookFor = e => { const w = e === me ? bag.wear : e.wear, id = w && w[side(e)]; return id && AGENT[id] && AGENT[id].side === side(e) ? id : e.look; };
 const living = s => ents.filter(e => !e.dead && side(e) === s);
 const give = (e, n) => { e.money = clamp(e.money + n, 0, MONEY.max); };
 const bestSlot = e => e.guns.primary ? 'primary' : e.guns.pistol ? 'pistol' : 'knife';
@@ -49,7 +53,7 @@ function dropItem(e, kind, gun, toss) {
 }
 function dropGun(e, slot, toss) { const g = e.guns[slot]; if (!g || slot === 'knife') return; e.guns[slot] = null; delete e.bought[slot]; dropItem(e, 'gun', g, toss); if (e.slot === slot) { e.slot = 'knife'; e.reload = 0; e.zoom = 0; switchTo(e, bestSlot(e)); } }
 function dropBomb(e, toss) { if (!e.bomb) return; e.bomb = false; e.work = null; dropItem(e, 'bomb', null, toss); if (e.slot === 'bomb') { e.slot = 'knife'; switchTo(e, bestSlot(e)); } }
-function takeGun(e, d) { const s = WEAPONS[d.gun.id].slot; if (e.guns[s]) dropGun(e, s, false); e.guns[s] = d.gun; drops.splice(drops.indexOf(d), 1); if (s === 'primary' || e.slot === 'knife' || e.slot === s) { e.slot = 'knife'; switchTo(e, s); } if (e === me) Sound.play('pickup'); }
+function takeGun(e, d) { const s = WEAPONS[d.gun.id].slot; if (e.guns[s]) dropGun(e, s, false); e.guns[s] = d.gun; drops.splice(drops.indexOf(d), 1); if ((s === 'primary' && (e !== me || cfg.autoSw)) || e.slot === 'knife' || e.slot === s) { e.slot = 'knife'; switchTo(e, s); } if (e === me) Sound.play('pickup'); }
 const gunNear = e => drops.filter(d => d.kind === 'gun' && flat(d, e) < 1.5 && Math.abs(d.floor - e.y) < 1.3).sort((a, b) => flat(a, e) - flat(b, e))[0];
 function updateDrops(dt) {
     for (const d of [...drops]) {
@@ -85,12 +89,12 @@ function shoot(e, spread) {
                 if (b < best) { best = b; tgt = t; zone = O[1] + D[1] * b - t.y < .78 - .36 * t.cr ? 'leg' : 'body'; } if (h < best) { best = h; tgt = t; zone = W.melee ? 'body' : 'head'; }
             }
             const P = add(O, D, best); end = P;
-            if (tgt) { if (side(tgt) !== side(e)) { let d = W.dmg * k * Math.pow(W.fall, (base + best) / 10); if (g.id === 'knife' && Math.abs(angDiff(e.yaw, tgt.yaw)) < 1) d = 180; const o = { zone, dir: D, ap: W.ap, wid: g.id, wall, smoke: smokes.length && smoked(e.x, e.y + eyeOf(e), e.z, ...P), noscope: !!W.scope && W.hold && !e.zoom && e === me, blind: e.blind > .4 }; if (hurt(tgt, d, e, o)) dealt.set(tgt, zone === 'head' ? 'head' : dealt.get(tgt) || 'body'); blood(P, D, tgt); } break; }
+            if (tgt) { if (side(tgt) !== side(e)) { let d = (g.id === 'knife' && e.stab ? 65 : W.dmg) * k * Math.pow(W.fall, (base + best) / 10); if (g.id === 'knife' && Math.abs(angDiff(e.yaw, tgt.yaw)) < 1) d = 180; const o = { zone, dir: D, ap: W.ap, wid: g.id, wall, smoke: smokes.length && smoked(e.x, e.y + eyeOf(e), e.z, ...P), noscope: !!W.scope && W.hold && !e.zoom && e === me, blind: e.blind > .4 }; if (hurt(tgt, d, e, o)) dealt.set(tgt, zone === 'head' ? 'head' : dealt.get(tgt) || 'body'); blood(P, D, tgt); } break; }
             if (best >= reach - base - .01) break; if (marks++ < 12) impact(P, N, S, W.melee); if (!S || !S.pen || !W.pen || W.melee || out - best > S.pen * W.pen) break; O = add(O, D, out + .01); base += out; k *= .55; wall = true; impact(add(O, D, .01), D.map((v, i) => N[i] ? Math.sign(v) : 0), S);
         }
         if (!W.melee && (n % 2 === 0 || !W.pellets)) tracer(from, end);
     }
-    if (e === me && dealt.size) { hitT = .18; const h = [...dealt.values()].includes('head'); $('hit').style.opacity = 1; $('hit').className = h ? 'head' : ''; Sound.play(h ? 'headhit' : 'hit'); }
+    if (e === me && dealt.size) { hitT = .18; const h = [...dealt.values()].includes('head'); if (cfg.chHit) $('hit').style.opacity = 1; $('hit').className = h ? 'head' : ''; if (cfg.hitSnd) Sound.play(h ? 'headhit' : 'hit'); }
     e.safe = 0; if (!NET.ghost) netShot(e, yaw, pitch, spread);
     Sound.shot(g.id, e); if (!W.melee) { e.muzzle = .05; shells.push(shell(e, B)); if (!W.quiet) heardShot(e); } else if (W.zap) { e.muzzle = .08; spark(from, add(from, B.f, Math.min(3, W.melee))); heardShot(e); }
 }
@@ -100,17 +104,21 @@ function hurt(t, d, by, o) {
     const z = o.zone; if (t.safe > 0) return false; if (t.dead || G.phase === 'end' || G.phase === 'freeze' || (G.phase === 'over' && z !== 'bomb')) return false;
     if (z === 'head') d *= 4; if (z === 'leg') d *= .75; if ((t === me || t.net) && by && bots.includes(by)) d *= G.diff.dmg;
     if (t.armor > 0 && z !== 'leg' && z !== 'fire' && (z !== 'head' || t.helmet)) { const through = d * (o.ap || .6); t.armor = Math.max(0, t.armor - (d - through) * .6); d = through; }
-    if (t.net) t.net.ev('ouch', Math.round(d), by && by !== t ? [r2(by.x), r2(by.z)] : 0, z); t.hp -= d; t.hitFlash = .10; if (t.an) { t.an.flinch = Math.min(1, .45 + d / 60); t.an.side = Math.random() < .5 ? -1 : 1; } if (t === me) { dmgT = .45; $('dmg').style.opacity = clamp(d / 45, .3, 1); if (z !== 'fire' || Math.random() < .3) Sound.play('ouch'); if (by && by !== me) hurtFrom = { x: by.x, z: by.z, t: 1.1 }; } else if (by) noticeHit(t, by);
+    if (t.net) t.net.ev('ouch', Math.round(d), by && by !== t ? [r2(by.x), r2(by.z)] : 0, z); if (by && by !== t && side(by) !== side(t)) { const H = t.hurtBy || (t.hurtBy = new Map()); H.set(by, (H.get(by) || 0) + Math.min(d, t.hp)); } t.hp -= d; t.hitFlash = .10; if (t.an) { t.an.flinch = Math.min(1, .45 + d / 60); t.an.side = Math.random() < .5 ? -1 : 1; } if (t === me) { dmgT = .45; $('dmg').style.opacity = clamp(d / 45, .3, 1); if (z !== 'fire' || Math.random() < .3) Sound.play('ouch'); if (by && by !== me) hurtFrom = { x: by.x, z: by.z, t: 1.1 }; } else if (by) noticeHit(t, by);
     if (t.hp <= 0) kill(t, by, o); return true;
 }
 let hurtFrom = null;
 const dmCoins = I => Math.max(1, Math.round((I.reward || 300) / 60));   // deathmatch has no money, so harder guns pay more coins there
+// who helped: at least 40 damage, or a flash that was still blinding them
+function helperOf(t, by) { if (!by || by === t) return null; let best = null, m = 39.5; if (t.hurtBy) for (const [e, d] of t.hurtBy) if (e !== by && e !== t && e.squad === by.squad && d > m) { m = d; best = e; } if (best) return { e: best }; const f = t.blindBy; return t.blind > .3 && f && f !== by && f.squad === by.squad && ents.includes(f) ? { e: f, flash: true } : null; }
 function kill(t, by, o = {}) {
+    const as = o.as !== undefined ? o.as : helperOf(t, by); o.as = as; if (as && as.e) { as.e.assists = (as.e.assists || 0) + 1; if (as.e === me) { earn(PAY.assist); assistPay(t); } } t.hurtBy = null;
     t.hp = 0; t.dead = true; t.deadT = 0; t.deaths++; t.zoom = 0; t.work = null; t.hitDir = o.dir || null; t.hitZone = o.zone; t.rag = null; const wid = o.wid || 'bomb', I = ITEM(wid);
-    if (by && by !== t) { by.kills++; if (o.zone === 'head') by.heads++; if (isDM()) { if (side(by) !== side(t)) G.score[by.squad]++; const g = by.guns[by.slot]; if (g && WEAPONS[g.id].mag) g.reserve = WEAPONS[g.id].reserve; } else if (!NET.client) give(by, I.reward || 0); if (by === me) { killPay(wid, I, side(by) !== side(t), o.zone === 'head'); earn(isDM() ? dmCoins(I) + (o.zone === 'head' ? 2 : 0) : PAY.kill + (o.zone === 'head' ? PAY.head : 0)); earned.kills++; const g = Object.values(me.guns).find(g => g && g.own && g.skin && g.id === wid); if (g && g.skin.st !== undefined) g.skin.st++; career.kills++; if (o.zone === 'head') career.heads++; } } if (t === me) career.deaths++;
-    log(killLine(t, by, wid, o), by === me || t === me); Sound.at('die', t); noticeDeath(t, by); if (NET.host) netAll('kill', ents.indexOf(t), ents.indexOf(by), wid, o.zone || '', o.dir ? o.dir.map(r2) : 0, (o.smoke ? 1 : 0) + (o.noscope ? 2 : 0) + (o.wall ? 4 : 0) + (o.blind ? 8 : 0));
+    if (by && by !== t) { by.kills++; if (o.zone === 'head') by.heads++; if (isDM()) { if (side(by) !== side(t) && (G.mode === 'dm' || isMoon())) G.score[by.squad]++; const g = by.guns[by.slot]; if (g && WEAPONS[g.id].mag) g.reserve = WEAPONS[g.id].reserve; } else if (!NET.client) give(by, I.reward || 0); if (by === me) { killPay(wid, I, side(by) !== side(t), o.zone === 'head'); earn(isDM() ? dmCoins(I) + (o.zone === 'head' ? 2 : 0) : PAY.kill + (o.zone === 'head' ? PAY.head : 0)); earned.kills++; const g = Object.values(me.guns).find(g => g && g.own && g.skin && g.id === wid); if (g && g.skin.st !== undefined) g.skin.st++; career.kills++; if (o.zone === 'head') career.heads++; } } if (t === me) career.deaths++;
+    log(killLine(t, by, wid, o), by === me || t === me); Sound.at('die', t); noticeDeath(t, by); if (NET.host) netAll('kill', ents.indexOf(t), ents.indexOf(by), wid, o.zone || '', o.dir ? o.dir.map(r2) : 0, (o.smoke ? 1 : 0) + (o.noscope ? 2 : 0) + (o.wall ? 4 : 0) + (o.blind ? 8 : 0), as && as.e ? ents.indexOf(as.e) : -1, as && as.flash ? 1 : 0);
+    if (isLadder() && by && by !== t) ladderKill(t, by, wid);
     if (!NET.client && !isDM()) { dropBomb(t, false); const s = t.guns.primary ? 'primary' : t.guns.pistol && WEAPONS[t.guns.pistol.id].price > 200 ? 'pistol' : null; if (s) dropGun(t, s, false); if (t.kit) { t.kit = false; dropItem(t, 'kit'); } } t.nades = []; t.bomb = false;
-    addDecal(ATLAS.blood, [t.x, topUnder(t.x, t.z, t.y + .1, .05) + .006, t.z], [0, 1, 0], 1.5, 1.5, rnd(6), .85); if (t === me) { closeBuy(); spec = null; }
+    if (cfg.blood) addDecal(ATLAS.blood, [t.x, topUnder(t.x, t.z, t.y + .1, .05) + .006, t.z], [0, 1, 0], 1.5, 1.5, rnd(6), .85); if (t === me) { closeBuy(); spec = null; }
 }
 // reloading, cooldown and recoil recovery, shared by you and the bots
 function tickGun(e, dt) {
@@ -119,10 +127,10 @@ function tickGun(e, dt) {
 }
 function startReload(e) { const g = held(e); if (!g || e.reload > 0 || e.work) return; const W = WEAPONS[g.id]; if (!W.mag || g.ammo >= W.mag || g.reserve <= 0) return; e.reload = W.reload; e.zoom = 0; Sound.reload(W.id, W.reload, e); }
 // pull the trigger if the gun is ready; spreadFn gives the aim error
-function trigger(e, spreadFn) {
-    const g = held(e); if (!g || e.cool > 0 || e.reload > 0) return false; const W = WEAPONS[g.id];
-    if (W.mag && g.ammo <= 0) { if (g.reserve > 0) startReload(e); else if (e === me && trig) { Sound.play('empty'); trig = false; } return false; } if (W.mag) g.ammo--; e.cool = 60 / W.rpm; shoot(e, spreadFn(W)); if (e.bought[W.slot]) e.bought[W.slot].used = true;
-    e.shots++; e.heat = Math.min(4, e.heat + 1); const climb = e.shots < 9 ? 1 : .45, kick = W.kick * DEG * climb * (e.zoom ? .8 : 1) * (1 - .22 * e.cr); e.punchP += kick * rnd(.9, 1.1); e.punchY += W.side * DEG * Math.sin(e.shots * .75) * Math.min(1, e.shots / 5); if (W.mag && g.ammo === 0 && g.reserve > 0) startReload(e); return true;
+function trigger(e, spreadFn, heavy) {
+    const g = held(e); if (!g || e.cool > 0 || e.reload > 0) return false; const W = WEAPONS[g.id]; e.stab = !!heavy;
+    if (W.mag && g.ammo <= 0) { if (g.reserve > 0) startReload(e); else if (e === me && trig) { Sound.play('empty'); trig = false; } return false; } if (W.mag) g.ammo--; e.cool = heavy ? .95 : 60 / W.rpm; shoot(e, spreadFn(W)); if (e.bought[W.slot]) e.bought[W.slot].used = true;
+    e.shots++; e.heat = Math.min(4, e.heat + 1); const climb = e.shots < 9 ? 1 : .45, kick = W.kick * DEG * climb * (e.zoom ? .8 : 1) * (1 - .22 * e.cr); e.punchP += kick * rnd(.9, 1.1); e.punchY += W.side * DEG * Math.sin(e.shots * .75) * Math.min(1, e.shots / 5); if (W.mag && g.ammo === 0 && g.reserve > 0 && (e !== me || cfg.autoRe)) startReload(e); return true;
 }
 
 // ================================================================ grenades
@@ -175,7 +183,7 @@ function impact(p, n, s, melee) {
     const kind = s ? s.kind : 'sand', q = add(p, n, .02); addDecal(kind === 'metal' ? ATLAS.metalHole : ATLAS.hole, p, n, melee ? .10 : .13, melee ? .02 : .13, rnd(6), .95); dust(q, n, { stone: [.62, .55, .44], sand: [.66, .56, .40], wood: [.46, .33, .20], metal: [.4, .4, .42] }[kind], kind === 'metal' ? 1 : 3, 1.7, .32);
     if (kind === 'metal' || Math.random() < .25) for (let i = 0; i < 4; i++) fx.push({ x: q[0], y: q[1], z: q[2], vx: n[0] * 3 + rnd(-2, 2), vy: n[1] * 3 + rnd(0, 2.5), vz: n[2] * 3 + rnd(-2, 2), s0: .035, s1: .01, c: [6, 3.6, 1.4], a: -1, life: rnd(.1, .3), t: .3, g: 9, ty: 2, sd: 0 }); if (Math.random() < .3) Sound.at('hitwall', { x: p[0], z: p[2] });
 }
-function blood(p, d, t) { for (let i = 0; i < 6; i++) fx.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * rnd(.3, 2.2) + rnd(-.7, .7), vy: d[1] + rnd(-.2, 1.1), vz: d[2] * rnd(.3, 2.2) + rnd(-.7, .7), s0: .05, s1: rnd(.10, .24), c: [.34, .025, .02], a: .8, life: rnd(.25, .5), t: .5, g: 4, drag: 2, ty: 0, sd: Math.random(), rot: rnd(6) }); const r = rayWorld(...p, ...d, 2.4, null); if (r < 2.4 && HIT.s) addDecal(ATLAS.blood, add(p, d, r), HIT.n, .5, .5, rnd(6), .7); }
+function blood(p, d, t) { if (!cfg.blood) { dust(p, d.map(v => -v), [.5, .5, .52], 2, .8, .12); return; } for (let i = 0; i < 6; i++) fx.push({ x: p[0], y: p[1], z: p[2], vx: d[0] * rnd(.3, 2.2) + rnd(-.7, .7), vy: d[1] + rnd(-.2, 1.1), vz: d[2] * rnd(.3, 2.2) + rnd(-.7, .7), s0: .05, s1: rnd(.10, .24), c: [.34, .025, .02], a: .8, life: rnd(.25, .5), t: .5, g: 4, drag: 2, ty: 0, sd: Math.random(), rot: rnd(6) }); const r = rayWorld(...p, ...d, 2.4, null); if (r < 2.4 && HIT.s) addDecal(ATLAS.blood, add(p, d, r), HIT.n, .5, .5, rnd(6), .7); }
 function tracer(a, b) { const L = len(sub(b, a)); if (L > 3 && Math.random() < .75) fx.push({ line: [a, norm(sub(b, a)), L], life: L / 170, t: L / 170, x: 0 }); }
 function spark(a, b) { let p = a; for (let i = 1; i <= 6; i++) { const q = add(a, sub(b, a), i / 6).map(v => v + rnd(-.08, .08)); fx.push({ bolt: [p, sub(q, p)], life: .1, t: .1 }); p = q; } }
 function shell(e, B) { const o = add(add([e.x, e.y + eyeOf(e), e.z], B.r, .16), B.f, .42); return { p: add(o, B.u, -.12), v: add(add(B.r.map(v => v * rnd(1.4, 2.4)), [0, 1, 0], rnd(1.2, 2.2)), B.f, rnd(-.4, .3)), a: rnd(6), t: 2.2, big: WEAPONS[held(e).id].pellets ? 1 : 0 }; }
@@ -196,19 +204,18 @@ function updateFx(dt) {
 const G = { mode: 'bomb', dm: null, phase: 'menu', t: 0, clock: 0, round: 0, score: [0, 0], streak: [0, 0], sides: ['T', 'CT'], bomb: null, diff: DIFFICULTY.normal, last: null };
 const other = s => s === 'T' ? 'CT' : 'T';
 function freshKit(e) { e.guns = { primary: null, pistol: dressGun(e, newGun(side(e) === 'T' ? 'glock' : 'usp')), knife: dressGun(e, newGun('knife')), zeus: null }; e.armor = 0; e.helmet = false; e.kit = false; e.nades = []; e.nade = null; }
-const teamSize = (map, mode) => MAPS[map].small ? (mode === 'dm' ? 4 : 3) : RULES.teamSize;
+const teamSize = (map, mode) => MAPS[map].small ? (RESPAWN[mode] ? 4 : 3) : RULES.teamSize;
 // `net`: {squad, name, link, bots} when a friend plays along
 function startMatch(mySide, diff, length = 'normal', net = null, mode = 'bomb') {
-    G.mode = mode; const D_ = DEATHMATCH[length]; G.dm = mode === 'dm' ? { goal: net && !net.bots ? D_.duel : D_.goal, time: D_.time } : null;
+    G.mode = mode; G.zone = null; G.dm = RESPAWN[mode] ? modeRules(mode, length, net && !net.bots) : null;
     G.diff = DIFFICULTY[diff]; G.sides = [mySide, other(mySide)]; G.score = [0, 0]; G.streak = [0, 0]; G.round = 0; RULES.winRounds = MATCHES[length].win; RULES.halfAfter = MATCHES[length].half;
     const names = [...NAMES]; ents = [me]; const TS = teamSize(MAP.id, mode); for (let i = 1; i < TS * 2; i++) ents.push(mkEnt(names[i - 1], i < TS ? 0 : 1, i % 5)); bots = ents.slice(1);
-    if (net) { const N = net.bots ? TS : 1, sq = [[me], []], it = [...NAMES]; const pal = mkEnt(net.name, net.squad, 3); pal.net = net.link; pal.eq = net.eq; sq[net.squad].push(pal); for (const q of [0, 1]) while (sq[q].length < N) sq[q].push(mkEnt(it.shift() || 'Bot', q, sq[q].length % 5)); ents = [...sq[0], ...sq[1]]; bots = ents.filter(e => e !== me && !e.net); netRoster(); }
-    earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = 0; e.dead = true; e.load = null; e.likes = null; }); feed.length = 0; startRound();
+if (net) { const sq = [[me], []], it = [...NAMES]; for (const L of net.links) { const p = mkEnt(L.pal, L.team, 3); p.net = L; p.eq = L.eq; p.wear = L.wear; L.ent = p; sq[L.team].push(p); } const N = net.bots ? Math.max(TS, sq[0].length, sq[1].length) : 0; for (const q of [0, 1]) while (sq[q].length < N) sq[q].push(mkEnt(it.shift() || 'Bot', q, sq[q].length % 5)); ents = [...sq[0], ...sq[1]]; bots = ents.filter(e => e !== me && !e.net); }
+    earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; startRound();
 }
 // ================================================================ deathmatch
-const isDM = () => G.mode === 'dm';
 // a fresh start for one person; used every round and at every respawn
-function resetPerson(e, x, z, yaw) { Object.assign(e, { dead: false, rag: null, an: null, cr: 0, hp: 100, x, z, y: 0, yaw, pitch: 0, vx: 0, vy: 0, vz: 0, onGround: true, lift: 0, bomb: false, work: null, bought: {}, reload: 0, cool: 0, heat: 0, shots: 0, punchP: 0, punchY: 0, zoom: 0, hitFlash: 0, muzzle: 0, blind: 0, thr: 0, pin: 0, trk: null, want: null, last: 'knife' }); }
+function resetPerson(e, x, z, yaw) { Object.assign(e, { hurtBy: null, blindBy: null, dead: false, rag: null, an: null, cr: 0, hp: 100, x, z, y: 0, yaw, pitch: 0, vx: 0, vy: 0, vz: 0, onGround: true, lift: 0, bomb: false, work: null, bought: {}, reload: 0, cool: 0, heat: 0, shots: 0, punchP: 0, punchY: 0, zoom: 0, hitFlash: 0, muzzle: 0, blind: 0, thr: 0, pin: 0, trk: null, want: null, last: 'knife' }); }
 // somewhere open, far from enemies and out of their sight
 function dmSpot(e) {
     let best = null, bs = -1e9; for (let i = 0; i < 40; i++) { const p = pick(OPEN); let s = rnd(4), near = 60; for (const o of ents) if (!o.dead && o !== e) { const d = flat(o, p); if (o.squad !== e.squad) { near = Math.min(near, d); if (d < 45 && sight(o, p.x, p.y + 1.4, p.z)) s -= 25; } else if (d < 3) s -= 10; } s += near < 12 ? -30 : Math.min(near, 34) * -.25 + 8; if (s > bs) { bs = s; best = p; } }
@@ -216,18 +223,19 @@ function dmSpot(e) {
 }
 function dmSpawn(e, quiet) {
     const p = dmSpot(e), s = side(e), human = e === me || e.net; if (!e.load) e.load = human ? { primary: s === 'T' ? 'ak47' : 'm4a4', pistol: 'deagle' } : {}; resetPerson(e, p.x, p.z, p.yaw); e.y = p.y; e.armor = 100; e.helmet = true; e.kit = false; e.nades = []; e.nade = null; e.safe = DM_SAFE; e.sp = (e.sp || 0) + 1;
-    const L = human ? e.load : { primary: taste(e, s, pick(['rifle', 'rifle', 'cheap', 'smg'])), pistol: taste(e, s, 'pistol') }; e.guns = { primary: L.primary ? dressGun(e, newGun(L.primary)) : null, pistol: dressGun(e, newGun(L.pistol)), knife: e.guns.knife || dressGun(e, newGun('knife')), zeus: null }; e.slot = bestSlot(e); if (bots.includes(e)) freshBot(e); if (e === me) { spec = null; hurtFrom = null; } if (NET.host && !quiet) netAll('spawn', ents.indexOf(e), r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), e.sp);
+    const L = human ? e.load : { primary: taste(e, s, pick(['rifle', 'rifle', 'cheap', 'smg'])), pistol: taste(e, s, 'pistol') }; e.guns = { primary: L.primary ? dressGun(e, newGun(L.primary)) : null, pistol: dressGun(e, newGun(L.pistol)), knife: e.guns.knife || dressGun(e, newGun('knife')), zeus: null }; if (isLadder()) ladderKit(e); if (isMoon()) e.guns = { primary: dressGun(e, newGun('ssg08')), pistol: null, knife: e.guns.knife, zeus: null }; e.slot = bestSlot(e); if (bots.includes(e)) freshBot(e); if (e === me) { spec = null; hurtFrom = null; } if (NET.host && !quiet) netAll('spawn', ents.indexOf(e), r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), e.sp);
 }
-function dmStart() { G.phase = 'live'; G.t = G.dm.time; ents.forEach(e => { e.dead = true; }); ents.forEach(e => dmSpawn(e, true)); if (NET.host) netRoundOut(); announce('Deathmatch', `First team to ${G.dm.goal} kills`); Sound.play('go'); }
-function dmTick(dt) { for (const e of ents) { if (e.safe > 0) e.safe -= dt; if (e.dead && e.deadT > DM_WAIT) dmSpawn(e); } if (G.t <= 0 || Math.max(...G.score) >= G.dm.goal) { if (NET.host) netAll('dmover', G.score[0], G.score[1]); dmOver(); } }
-function dmOver() { G.phase = 'over'; G.t = 3.5; closeBuy(); const [a, b] = G.score; announce(a > b ? 'Your team wins' : a < b ? 'The other team wins' : 'It is a draw', `${a} to ${b}`); Sound.play(a > b ? 'win' : 'lose'); }
+function dmStart() { G.phase = 'live'; G.t = G.dm.time; ents.forEach(e => { e.dead = true; }); ents.forEach(e => dmSpawn(e, true)); if (NET.host) netRoundOut(); announce(MODES[G.mode], startLine()); Sound.play('go'); }
+const startLine = () => isLadder() ? 'Every kill gives you the next gun' : G.mode === 'zone' ? `Hold the glowing ring. First team to ${G.dm.goal} points` : `First team to ${G.dm.goal} kills`;
+function dmTick(dt) { for (const e of ents) { if (e.safe > 0) e.safe -= dt; if (e.dead && e.deadT > DM_WAIT) dmSpawn(e); } if (G.mode === 'zone') zoneTick(dt); if (G.t <= 0 || Math.max(...G.score) >= G.dm.goal) { if (NET.host) netAll('dmover', G.score[0], G.score[1]); dmOver(); } }
+function dmOver() { G.phase = 'over'; G.t = 3.5; closeBuy(); const [a, b] = G.score, w_ = G.dm.winner; if (w_) announce(w_ === me ? 'You climbed the whole ladder' : `${w_.name} climbed the whole ladder`, `${a} to ${b}`); else announce(a > b ? 'Your team wins' : a < b ? 'The other team wins' : 'It is a draw', `${a} to ${b}`); Sound.play(a > b ? 'win' : 'lose'); }
 function startRound() {
-    G.round++; G.phase = 'freeze'; G.t = RULES.freeze; G.clock = 0; G.bomb = null; G.last = null; drops = []; fx = []; shells = []; lightsFx = []; flying = []; smokes = []; fires.forEach(f => f.stop && f.stop()); fires = []; decoys = []; spec = null; hurtFrom = null; clearDecals(); $('banner').className = '';
+    if (NET.host && NET.on) netAdmitAll(); G.round++; G.phase = 'freeze'; G.t = RULES.freeze; G.clock = 0; G.bomb = null; G.last = null; drops = []; fx = []; shells = []; lightsFx = []; flying = []; smokes = []; fires.forEach(f => f.stop && f.stop()); fires = []; decoys = []; spec = null; hurtFrom = null; clearDecals(); $('banner').className = '';
     if (isDM()) { botsNewRound(); dmStart(); return; }
     ['T', 'CT'].forEach(s => {
         const S = SPAWN[s], team = ents.filter(e => side(e) === s), order = team.map((_, i) => i).sort(() => Math.random() - .5);
         team.forEach((e, i) => {
-            if (e.dead) freshKit(e); e.dead = false; e.rag = null; e.an = null; e.cr = 0; e.hp = 100; e.x = S.x + (order[i] - (team.length - 1) / 2) * 2.2; e.z = S.z + rnd(-.8, .8); e.y = 0; e.vy = e.vx = e.vz = 0; e.onGround = true; e.lift = 0; e.yaw = S.yaw; e.pitch = 0; e.bomb = false; e.work = null; e.bought = {}; e.reload = 0; e.cool = 0; e.heat = 0; e.shots = 0; e.punchP = e.punchY = 0; e.zoom = 0; e.hitFlash = 0; e.muzzle = 0; e.blind = 0; e.thr = 0; e.pin = 0;
+            if (e.dead) freshKit(e); e.hurtBy = null; e.blindBy = null; e.dead = false; e.rag = null; e.an = null; e.cr = 0; e.hp = 100; e.x = S.x + (order[i] - (team.length - 1) / 2) * 2.2; e.z = S.z + rnd(-.8, .8); e.y = 0; e.vy = e.vx = e.vz = 0; e.onGround = true; e.lift = 0; e.yaw = S.yaw; e.pitch = 0; e.bomb = false; e.work = null; e.bought = {}; e.reload = 0; e.cool = 0; e.heat = 0; e.shots = 0; e.punchP = e.punchY = 0; e.zoom = 0; e.hitFlash = 0; e.muzzle = 0; e.blind = 0; e.thr = 0; e.pin = 0;
             for (const g of Object.values(e.guns)) if (g) { g.ammo = WEAPONS[g.id].mag || 0; g.reserve = WEAPONS[g.id].reserve || 0; } e.slot = bestSlot(e); e.last = 'knife';
         });
     });
@@ -253,7 +261,7 @@ function nextRound() {
 }
 // coins and case drops for finishing a match; longer matches pay more
 function matchRewards() { const won = G.score[0] > G.score[1], k = RULES.winRounds / 7; earn(Math.round((PAY.match + (won ? PAY.win : 0)) * k * (G.mode === 'comp' ? 1.5 : 1))); let n = RULES.winRounds < 5 ? (Math.random() < .6 ? 1 : 0) : RULES.winRounds > 10 ? 2 : 1; if (won && Math.random() < .5) n++; for (; n > 0; n--) { const b = pick(Object.keys(CASES)); bag.cases[b] = (bag.cases[b] || 0) + 1; earned.drops.push(b); } saveBag(); }
-function endMatch() { if (NET.host && NET.link) { netAll('end'); NET.state = 'lobby'; } G.phase = 'end'; matchRewards(); career.matches++; if (G.score[0] > G.score[1]) career.wins++; saveCareer(); showMatchEnd(); }
+function endMatch() { if (NET.host) { netAll('end'); NET.state = 'lobby'; for (const L of NET.links) { L.ent = null; L.ready = L.waiting = false; } } G.phase = 'end'; matchRewards(); career.matches++; if (G.score[0] > G.score[1]) career.wins++; saveCareer(); showMatchEnd(); }
 
 // planting and defusing: call every frame while `e` keeps at it; anything that stops calling it cancels the work
 function workOn(e, kind, dt) {
@@ -285,7 +293,8 @@ function updateRound(dt) {
 // ================================================================ buying (you and the bots use the same rules)
 const inBuyZone = e => { const b = MAP.buy[side(e)]; return e.x > b[0] && e.z > b[1] && e.x < b[2] && e.z < b[3]; };
 const buyTimeLeft = () => RULES.freeze + RULES.buyAfter - G.clock;
-const canBuy = e => isDM() ? !e.dead && G.phase === 'live' : !e.dead && (G.phase === 'freeze' || G.phase === 'live') && buyTimeLeft() > 0 && inBuyZone(e);
+const g_knife = W => W.id === 'knife';
+const canBuy = e => isDM() ? freeGuns() && !e.dead && G.phase === 'live' : !e.dead && (G.phase === 'freeze' || G.phase === 'live') && buyTimeLeft() > 0 && inBuyZone(e);
 const forSide = (id, s) => isDM() ? !!WEAPONS[id] && id !== 'zeus' : !ITEM(id).team || ITEM(id).team === s;
 const fullArmor = e => e.armor >= 99.5;
 function priceOf(e, id) { return isDM() ? 0 : id === 'helm' ? (fullArmor(e) && !e.helmet ? GEAR.helm.price - GEAR.vest.price : e.helmet ? GEAR.vest.price : GEAR.helm.price) : ITEM(id).price; }
@@ -317,7 +326,7 @@ function buy(e, id) {
 const stick = { x: 0, y: 0, m: 0 };   // the thumb stick on phones, m = how far it is pushed (0 to 1)
 const keys = {}, act = {}; let paused = true, trig = false, spec = null;   // act = which actions are held down, after key binds
 const cam = { x: 0, y: 20, z: 30, yaw: 0, pitch: -.5, fov: 1.2 };
-const mySpread = W => { const sp = Math.hypot(me.vx, me.vz) / RUN, still = W.id === 'negev' ? Math.max(.2, 1 - me.shots / 22) : 1; const low = me.onGround ? 1 - .34 * me.cr : 1; return W.spread * still * low * (W.scope && !W.hold && me.zoom ? .55 : 1) + W.move * sp * sp * (PHONE ? .4 : 1) + (me.onGround ? 0 : .07) + me.heat * W.kick * DEG * .14 * still * low + (W.scope && W.kind === 'sniper' && !me.zoom ? .06 : 0); };
+const mySpread = W => { const sp = Math.hypot(me.vx, me.vz) / RUN, still = W.id === 'negev' ? Math.max(.2, 1 - me.shots / 22) : 1; const low = me.onGround ? 1 - .34 * me.cr : 1; return W.spread * still * low * (W.scope && !W.hold && me.zoom ? .55 : 1) + W.move * sp * sp * (PHONE ? .4 : 1) + (me.onGround || isMoon() ? 0 : .07) + me.heat * W.kick * DEG * .14 * still * low + (W.scope && W.kind === 'sniper' && !me.zoom ? .06 : 0); };
 function updateMe(dt) {
     if (me.dead) { me.deadT += dt; me.blind = Math.max(0, me.blind - dt * 2); return; }
     const free = G.phase !== 'freeze', use = act.use && free, W = heldW(me); tickGun(me, dt); tickInspect(dt); me.hitFlash -= dt; crouchTo(me, act.crouch || act.crouch2, dt);
@@ -326,12 +335,13 @@ function updateMe(dt) {
     let f = (act.fwd ? 1 : 0) - (act.back ? 1 : 0), s = (act.right ? 1 : 0) - (act.left ? 1 : 0); if (stick.m > .15) { f = -stick.y; s = stick.x; } const walk = act.walk || (stick.m > .15 && stick.m < .62), L = Math.hypot(f, s) || 1, sp = !free || me.work ? 0 : RUN * (W ? W.speed : 245) / 250 * (walk ? .48 : 1) * (me.zoom ? .55 : 1) * (1 - .64 * me.cr); f /= L; s /= L;
     const mx = (Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) * sp, mz = (-Math.cos(me.yaw) * f + Math.sin(me.yaw) * s) * sp, k = me.onGround ? 1 - Math.exp(-dt * 15) : 1 - Math.exp(-dt * 3); me.vx += (mx - me.vx) * k; me.vz += (mz - me.vz) * k; if (!free || me.work) me.vx = me.vz = 0;
     slide(me, me.vx * dt, me.vz * dt); if (act.jump && me.onGround && free && !me.work) { me.vy = 7.3; me.onGround = false; } fall(me, dt);
-    const v = Math.hypot(me.vx, me.vz); if (me.onGround) { me.step += v * dt; if (me.step - (me.stepS || 0) > 2.3) { me.stepS = me.step; if (!walk && v > 2.5) Sound.at('step', me); } }
+    const v = Math.hypot(me.vx, me.vz); if (me.onGround) { me.step += v * dt; strideOf(me, !walk && v > 2.5); }
     if (!free || me.work || buyOpen) { trig = false; me.pin = 0; return; }
     if (me.slot === 'nade') { // hold to pull the pin, let go to throw: left far, right short, both in between
         if (me.cool <= 0 && (act.fire || act.alt)) { if (!me.pin) Sound.play('pin'); me.pin = Math.max(me.pin || 0, 1); me.pinL = me.pinL || act.fire; me.pinR = me.pinR || act.alt; } else if (me.pin) { const pw = me.pinL && me.pinR ? .62 : me.pinL ? 1 : .34, d = basis(me.yaw, clamp(me.pitch + .16 * (1 - Math.abs(me.pitch) / 1.6), -1.5, 1.5)).f; me.pin = 0; me.pinL = me.pinR = false; throwNade(me, me.nade, d, 21.5 * pw + 1); } trig = false;
     } else if (W) {
-        if (W.windup) { me.wind = act.fire && me.reload <= 0 && me.cool <= 0 ? (me.wind || 0) + dt : 0; if (me.wind >= W.windup) { me.wind = 0; if (trigger(me, mySpread)) flash = .05; } trig = false; }
+        if (g_knife(W) && act.alt && me.cool <= 0) { trigger(me, mySpread, true); trig = false; }
+        else if (W.windup) { me.wind = act.fire && me.reload <= 0 && me.cool <= 0 ? (me.wind || 0) + dt : 0; if (me.wind >= W.windup) { me.wind = 0; if (trigger(me, mySpread)) flash = .05; } trig = false; }
         else if (W.auto || W.hold ? act.fire || trig : trig) { if (trigger(me, mySpread)) { trig = false; if (!W.melee) flash = .05; } else if (me.cool > .15) trig = false; }
     }
 }
@@ -347,20 +357,23 @@ function update(dt) {
     flash = Math.max(0, flash - dt); shake = Math.max(0, shake - dt * .9); hitT -= dt; if (hitT <= 0) $('hit').style.opacity = 0; dmgT -= dt; if (dmgT <= 0) $('dmg').style.opacity = 0;
 }
 
+// the way a grenade will take, as a row of dots
+function nadePath() { const N = NADES[me.nade]; if (!N) return; const pw = me.pinL && me.pinR ? .62 : me.pinL ? 1 : .34, d = basis(me.yaw, clamp(me.pitch + .16 * (1 - Math.abs(me.pitch) / 1.6), -1.5, 1.5)).f, o = [me.x, me.y + eyeOf(me), me.z], v = d.map(q => q * (21.5 * pw + 1)); v[0] += me.vx * .8; v[2] += me.vz * .8; const n = { p: add(o, d, .35), v }; if (solidAt(...n.p)) n.p = [...o]; let t = 0, k = 0; const T = N.fire ? N.fuse : Math.min(N.fuse, 2.2); while (t < T) { const h = flyStep(n, 1 / 60); t += 1 / 60; if (h && N.fire && h.n[1] > .6) break; if (++k % 5 === 0 && t > .12) R.parts.push([...n.p, .028, 1.5, 1.35, .8, -.8, 0, 0, 0, 2]); if (len(n.v) < .5) break; } R.parts.push([n.p[0], n.p[1] + .05, n.p[2], .16, 2.2, 1.0, .35, -.9, 0, 0, 0, 2]); }
+
 // ================================================================ what to draw this frame
 const SHELL = new Mesh(new Geo().mat([.86, .66, .26], 9).cyl([0, 0, -.011], [0, 0, .011], .0045, .0045, 7)), SHELL2 = new Mesh(new Geo().mat([.70, .14, .10], 0).cyl([0, 0, -.022], [0, 0, .018], .0095, .0095, 8).mat([.86, .66, .26], 9).cyl([0, 0, .018], [0, 0, .028], .010, .010, 8));
 const MARK = {}; for (const s of ['T', 'CT']) { const g = new Geo().mat(s === 'T' ? [.62, .44, .16] : [.30, .46, .66], 7); g.cyl([0, .10, 0], [0, 0, 0], .075, .001, 4); MARK[s] = new Mesh(g); }
 const LED = { on: new Mesh(new Geo().mat([1, .10, .08], 7).ball(0, 0, 0, .016, .016, .016, 8)), off: new Mesh(new Geo().mat([.25, .03, .03], 0).ball(0, 0, 0, .014, .014, .014, 8)), ok: new Mesh(new Geo().mat([.2, 1, .3], 7).ball(0, 0, 0, .016, .016, .016, 8)) };
 function drawBody(e) {
     const id = heldId(e), W = WEAPONS[id], g = held(e), tint = e.hitFlash > 0 && !e.dead ? [1, 1, 1, .35] : null; animate(e);
-    if (e.dead) { if (!e.rag) e.rag = makeRagdoll(e); drawRagdoll(R.queue, e.rag, side(e), e.look); return; }
-    drawPerson(R.queue, { team: side(e), look: e.look, x: e.x, y: e.y - (e.lift || 0), z: e.z, yaw: e.yaw + e.punchY, pitch: e.pitch + e.punchP, an: e.an, gun: id, skin: g ? skinFor(g) : null, work: e.work && e.work.kind, reload: e.reload > 0 && W && W.reload ? clamp(1 - e.reload / W.reload, .01, 1) : 0, throwing: e.thr > 0 || e.pin, muzzle: Math.max(0, e.muzzle), tint });
-    if (e.muzzle > 0 && W && !W.quiet && !W.melee) { const m = muzzleOf(e, basis(e.yaw, e.pitch)); fx.push(glow(m, .22, [6, 4.4, 2.2], .02)); R.lights.push({ p: m, c: [9, 6.4, 3], r: 7 }); }
+    if (e.dead) { if (!e.rag) e.rag = makeRagdoll(e); drawRagdoll(R.queue, e.rag, side(e), lookFor(e)); return; }
+    drawPerson(R.queue, { team: side(e), look: lookFor(e), x: e.x, y: e.y - (e.lift || 0), z: e.z, yaw: e.yaw + e.punchY, pitch: e.pitch + e.punchP, an: e.an, gun: id, skin: g ? skinFor(g) : null, work: e.work && e.work.kind, reload: e.reload > 0 && W && W.reload ? clamp(1 - e.reload / W.reload, .01, 1) : 0, throwing: e.thr > 0 || e.pin, muzzle: Math.max(0, e.muzzle), tint });
+    if (e.muzzle > 0 && W && !W.quiet && !W.melee) { const m = muzzleOf(e, basis(e.yaw, e.pitch)); R.parts.push([...m, .20, 1.5, 1.0, .45, -1, rnd(6), 0, 0, 2], [...m, .16, 3.0, 2.2, 1.2, -1, rnd(6), 0, 0, 1 + rnd(.9)]); R.lights.push({ p: m, c: [9, 6.4, 3], r: 7 }); }
 }
 function drawScene() {
-    R.queue.length = 0; R.hands.length = 0; R.parts.length = 0; R.lights.length = 0; R.smokes = smokes; const eye = me.dead ? spec : me; R.queue.push({ mesh: BULBMESH, M: ID }); if (G.phase === 'menu') return; drawFlames();
+    R.queue.length = 0; R.hands.length = 0; R.parts.length = 0; R.lights.length = 0; R.smokes = smokes; const eye = me.dead ? spec : me; R.queue.push({ mesh: BULBMESH, M: ID }); if (G.phase === 'menu') return; drawFlames(); zoneDraw();
     ents.forEach(e => { if (e !== eye && !(e === me && !e.dead) && !(e.dead && e.deadT > 45)) drawBody(e); });
-    ents.forEach(e => { const far = Math.hypot(e.x - cam.x, e.z - cam.z); if (e !== eye && e !== me && !e.dead && e.squad === me.squad && far > 1.5) R.queue.push({ mesh: MARK[side(e)], M: matB(basis(time, 0), [e.x, e.y + 2.0, e.z], clamp(far * .07, .35, 1.8)) }); });
+    ents.forEach(e => { const far = Math.hypot(e.x - cam.x, e.z - cam.z); if (e !== eye && e !== me && !e.dead && e.squad === me.squad && far > 1.5 && cfg.marks) R.queue.push({ mesh: MARK[side(e)], M: matB(basis(time, 0), [e.x, e.y + 2.0, e.z], clamp(far * .07, .35, 1.8)) }); });
     drops.forEach(d => { const B = basis(d.yaw, 0); if (d.kind === 'gun') pushGun(R.queue, d.gun.id, mat([0, 1, 0], B.r.map(v => -v), B.f, [d.x, d.y - .02, d.z]), {}, null, skinFor(d.gun)); else { pushGun(R.queue, d.kind, matB(B, [d.x, d.y, d.z], 1.15)); if (d.kind === 'bomb') led(d.x, d.y, d.z, B, time % 1 < .15 ? 'on' : 'off'); } });
     if (G.bomb && !G.bomb.gone) { const b = G.bomb, B = basis(.6, 0); pushGun(R.queue, 'bomb', matB(B, [b.x, b.y + .055, b.z], 1.15)); led(b.x, b.y + .055, b.z, B, b.done ? 'ok' : b.lit > 0 ? 'on' : 'off'); if (b.lit > 0 && !b.done) { R.parts.push([b.x, b.y + .2, b.z, .30, 3, .3, .2, -.8, 0, 0, 0, 2]); R.lights.push({ p: [b.x, b.y + .4, b.z], c: [3, .25, .15], r: 4 }); } }
     flying.forEach(n => pushGun(R.queue, n.id, matB(turn(basis(n.spin * .4, 0), 0, n.spin), n.p, 1.1))); decoys.forEach(n => pushGun(R.queue, 'decoy', mat([1, 0, 0], [0, 0, 1], [0, 1, 0], [n.x, n.y, n.z])));
@@ -370,27 +383,7 @@ function drawScene() {
         if (p.line) { const [a, d, L] = p.line, k = 1 - p.life / p.t, l = Math.min(L, 6), s = k * (L - l) + Math.min(1.2, L * .1), q = add(a, d, s); R.parts.push([...q, .012, 5, 3.8, 2, -.55, d[0] * l, d[1] * l, d[2] * l, 3]); continue; } if (p.bolt) { R.parts.push([...p.bolt[0], .015, 3, 5, 12, -1, ...p.bolt[1], 3]); continue; }
         const k = clamp(1 - p.life / p.t, 0, 1), s = lerp(p.s0, p.s1, Math.sqrt(k)), a = p.ty === 2 ? p.a * Math.min(1, p.life / p.t * 2) : p.a * Math.min(1, p.life / p.t * 1.8); R.parts.push([p.x, p.y, p.z, s, ...p.c, a, p.ty === 1 ? 0 : (p.rot || 0) + k * .6, 0, 0, p.ty + Math.min(.99, p.sd)]);
     }
+    if (eye === me && me.pin && me.slot === 'nade' && cfg.nadePath && G.mode !== 'comp') nadePath();
     if (eye && !eye.dead && !scoped()) drawHands(eye);
 }
 function led(x, y, z, B, k) { R.queue.push({ mesh: LED[k], M: matB(B, add(add(add([x, y, z], B.u, .092), B.r, .13), B.f, .06)) }); }
-function inspectKnife(e, P, C, o, B, g, skin, arm) {
-    const I = INSPECT[me.inspOn], pv = I.pivot || 0, h = loc(C, g, P.x, P.y, P.z), T = turn(B, P.yaw, P.pitch), HB = spinB(T, C.f, P.tip * .55); let K = { r: T.r, u: T.f.map(v => -v), f: T.u }; K = spinB(K, C.f, P.tip); K = spinB(K, K.f, P.roll); const S = P.spin ? spinB(K, K.r, P.spin) : K, a = loc(C, add(h, K.f, pv), 0, P.fly * .19, 0);
-    pushGun(R.hands, 'knife', matB(S, add(a, S.f, -pv)), {}, null, skin); arm(matB(HB, loc(HB, h, 0, .005, 0)), 'Ro', [.38, -.42, .02]);
-}
-// your own hands and gun, drawn in front of the camera; works for the teammate you are watching too
-function drawHands(e) {
-    const G0 = !e.work && held(e), skin = G0 ? skinFor(G0) : null, id = e.work ? (e.work.kind === 'plant' ? 'bomb' : 'kit') : heldId(e), W = WEAPONS[id], team = side(e), sleeve = SLEEVES[team][e.look], run = Math.min(1, Math.hypot(e.vx, e.vz) / 5), bob = Math.sin(time * 9) * run * .007 + Math.sin(time * 1.4) * .0012, sway = Math.cos(time * 4.5) * run * .006, H_ = R.hands, C = basis(cam.yaw, cam.pitch), o = [cam.x, cam.y, cam.z];
-    const mz = Math.max(0, e.muzzle) / .05, kick = mz * (W ? clamp(.012 + W.kick * .010, .010, .034) : 0), rl = e.reload > 0 && W && W.reload ? clamp(1 - e.reload / W.reload, 0, 1) : 0, tilt = Math.sin(clamp(rl * 1.25, 0, 1) * Math.PI), dip = (e.draw || 0) * .7 + clamp(e.vy || 0, -6, 6) * -.0016, lh = LEFT_HAND[id];
-    const arm = (h, hand, elbow) => { H_.push({ mesh: HANDS[hand], M: h }); const w = xf(h, hand === 'L' ? [-.010, -.066, -.070] : [(hand === 'Lp' ? -1 : 1) * .018, -.078, -.062]), el = loc(C, o, ...elbow); H_.push({ mesh: sleeve, M: bone(w, el, C.f) }); };
-    if (id === 'bomb' || id === 'kit') { const B = turn(C, 0, -.35), g = loc(C, o, sway, -.21 + bob - dip, .46); H_.push(...(() => { const l = []; pushGun(l, id, matB(B, g, .85)); return l; })()); arm(matB(turn(B, 0, 0), loc(B, g, .14, -.01, -.01)), 'Ro', [.30, -.42, .10]); arm(matB(B, loc(B, g, -.14, -.01, -.01)), 'Lp', [-.30, -.42, .10]); return; }
-    const P = inspectPose(e);
-    if (NADES[id]) { const pull = e.pin ? 1 : 0, th = e.thr > 0 ? 1 - e.thr / .35 : 0, g = loc(C, o, .17 + sway + pull * .03, -.13 + bob - dip - th * .2 + pull * .05, .40 - pull * .10 + th * .10), B = turn(C, -.15, pull * .3 - th); if (P) { const g2 = loc(C, g, P.x, P.y, P.z); let Q = spinB(turn(B, P.yaw, P.pitch), C.f, -P.roll); const N_ = spinB(Q, Q.r, P.spin); pushGun(H_, id, matB(N_, loc(C, g2, 0, P.fly * .16, 0))); arm(matB(Q, loc(Q, g2, 0, -.004 - P.fly * .02, -.006)), 'Ro', [.34, -.40, .05]); return; } pushGun(H_, id, matB(B, g)); arm(matB(B, loc(B, g, 0, -.004, -.006)), 'Ro', [.34, -.40, .05]); if (pull) arm(matB(turn(C, .7, -.2), loc(C, o, -.07, -.17, .37)), 'Lp', [-.28, -.42, .05]); return; }
-    if (id === 'knife') { const sw = e.cool > 0 && e.cool < .56 && !e.draw ? Math.sin(clamp(e.cool / .52, 0, 1) * Math.PI) : 0, g = loc(C, o, .19 + sway - sw * .22, -.17 + bob - dip + sw * .04, .36 + sw * .14), B = turn(C, -.5 - sw * 1.0, .25 - sw * .35); if (P) { inspectKnife(e, P, C, o, B, g, skin, arm); return; } pushGun(H_, id, mat(B.r, B.f.map(v => -v), B.u, g), {}, null, skin); const HB = turn(B, 0, 0); arm(matB(HB, loc(HB, g, 0, .005, 0)), 'Ro', [.38, -.42, .02]); arm(matB(turn(C, .5, .1), loc(C, o, -.17 - sway, -.22 + bob - dip, .34)), 'Lp', [-.36, -.46, .02]); return; }
-    const gun = (x, y, z, flip) => { const m = flip ? -1 : 1, g = loc(C, o, x + sway + (P ? P.x * m : 0), y + bob - dip - tilt * .035 + (P ? P.y : 0), z - kick + (P ? P.z : 0)), B = turn(C, -tilt * .18 * m + (lh ? -.025 : 0) + (P ? P.yaw * m : 0), kick * 1.1 + tilt * .16 + mz * .010 + (P ? P.pitch : 0)); const roll = tilt * .42 + (lh ? .03 : 0) + (P ? P.roll * m : 0), c = Math.cos(roll), s = Math.sin(roll), r = add(B.r.map(v => v * c), B.u, s), u = add(B.u.map(v => v * c), B.r, -s); return [{ r, u, f: B.f }, g]; };
-    if (id === 'dualies') { for (const s of [1, -1]) { const [B, g] = gun(s * .155, -.150, .44, s < 0); pushGun(H_, id, matB(P && P.spin ? spinB(B, B.r, P.spin) : B, g), { bolt: mz * .03 }, null, skin); arm(matB(B, loc(B, g, 0, -.012, -.008)), s > 0 ? 'R' : 'Lp', [s * .34, -.42, .05]); } return; }
-    const [B, g] = lh ? gun(.115, W.kind === 'sniper' ? -.150 : -.158, W.kind === 'sniper' ? .30 : W.kind === 'smg' ? .36 : .33) : gun(.105, -.140, .46), M = matB(P && P.spin ? spinB(B, B.r, P.spin) : B, g), out = rl > .12 && rl < .62, mv = rl > 0 ? Math.sin(clamp((rl - .05) / .65, 0, 1) * Math.PI) : P ? P.mag : 0, pump = (id === 'nova' || id === 'sawedoff' || id === 'mag7') && e.cool > 0 && e.cool < .62 ? Math.sin(clamp(e.cool / .62, 0, 1) * Math.PI) * .09 : P ? P.pump * .09 : 0, bolt = W.hold && W.kind === 'sniper' && e.cool > .25 && e.cool < 1.05 ? Math.sin((e.cool - .25) / .8 * Math.PI) * .08 : P ? P.bolt * .055 : 0;
-    pushGun(H_, id, M, { noMag: out && mv > .75 && id !== 'r8', mag: mv ? [0, -.16 * mv, -.02 * mv] : null, bolt: pump || bolt || (lh ? 0 : mz * .030) }, null, skin);
-    arm(matB(B, loc(B, g, 0, -.012, -.008)), 'R', [.36, -.40, .02]);
-    if (lh) { const q = MODEL[id].box, L = loc(B, g, 0, lh[1] - mv * .14, lh[0] - pump - mv * (lh[0] - .06)); const f_ = P ? P.off : 0, L2 = f_ ? L.map((v, i) => lerp(v, loc(C, o, -.30, -.36, .26)[i], f_)) : L; if (f_ < .97) arm(matB(B, L2), 'L', [-.30, -.44, .06]); } else if (id !== 'zeus') { const L = loc(B, g, -.004 - mv * .03, -.020 - mv * .14, .004), f_ = P ? P.off : 0, L2 = f_ ? L.map((v, i) => lerp(v, loc(C, o, -.28, -.38, .24)[i], f_)) : L; if (f_ < .97) arm(matB(B, L2), 'Lp', [-.26, -.44, .06]); }
-    if (mz > 0 && !W.quiet && !W.melee) { const m = loc(B, g, 0, MODEL[id].fy || .056, MODEL[id].muzzle + .03), t = R.handFov || 1; const p = sub(m, o), d = dot(p, C.f), k = Math.tan(cam.fov / 2) / Math.tan(t / 2), w = add(add(add(o, C.f, d), C.r, dot(p, C.r) * k), C.u, dot(p, C.u) * k); R.parts.push([...w, .11 * k, 2.2, 1.5, .7, -1, rnd(6), 0, 0, 2], [...w, .075 * k, 3.4, 2.5, 1.4, -1, rnd(6), 0, 0, 1 + rnd(.9)]); }
-}

@@ -5,7 +5,7 @@
 const NAV = { n: 200, c: .5, o: -50 }, NN = NAV.n;
 NAV.block = new Uint8Array(NN * NN); NAV.cost = new Float32Array(NN * NN); NAV.h = new Float32Array(NN * NN);
 const cellOf = v => clamp(Math.floor((v - NAV.o) / NAV.c), 0, NN - 1), posOf = i => NAV.o + (i + .5) * NAV.c, cellAt = (x, z) => cellOf(z) * NN + cellOf(x);
-const canStep = (a, b) => !NAV.block[b] && NAV.h[b] - NAV.h[a] < .5 && NAV.h[a] - NAV.h[b] < 1.35;   // up a step, or down a ledge
+const canStep = (a, b) => !NAV.block[b] && NAV.h[b] - NAV.h[a] < .455 && NAV.h[a] - NAV.h[b] < 1.35;   // up a step, or down a ledge
 function buildNav() {
     NAV.block.fill(0);
     const r = RAD + .05; for (let j = 0; j < NN; j++) for (let i = 0; i < NN; i++) { const x = posOf(i), z = posOf(j), L = cellBoxes(x, z).filter(b => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1); let y = 0, again = true; while (again && y < 3) { again = false; for (const b of L) if (b.y0 < y + TALL && b.y1 > y + .02) { y = b.y1; again = true; } } NAV.h[j * NN + i] = y; if (y >= 3) NAV.block[j * NN + i] = 1; }
@@ -20,13 +20,13 @@ const findPath = (() => {
     const N = NN * NN, g = new Float32Array(N), from = new Int32Array(N), seen = new Int32Array(N), done = new Int32Array(N); let run = 0; const hk = [], hf = [];
     const push = (k, f) => { let i = hk.length; hk.push(k); hf.push(f); while (i) { const p = (i - 1) >> 1; if (hf[p] <= f) break; hk[i] = hk[p]; hf[i] = hf[p]; i = p; } hk[i] = k; hf[i] = f; };
     const pop = () => { const top = hk[0], k = hk.pop(), f = hf.pop(), n = hk.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hf[c + 1] < hf[c]) c++; if (hf[c] >= f) break; hk[i] = hk[c]; hf[i] = hf[c]; i = c; } hk[i] = k; hf[i] = f; } return top; };
-    return (x0, z0, x1, z1, y0) => {
+    return (x0, z0, x1, z1, y0, lane) => {
         const s = nearestOpen(x0, z0, y0), t = nearestOpen(x1, z1), ti = t % NN, tj = (t / NN) | 0, hot = fires.length > 0; run++; hk.length = hf.length = 0; g[s] = 0; seen[s] = run; from[s] = -1; push(s, 0);
         while (hk.length) {
             const k = pop(); if (done[k] === run) continue; done[k] = run; if (k === t) break; const i = k % NN, j = (k / NN) | 0;
             for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
                 if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NN || b >= NN) continue; const q = b * NN + a; if (done[q] === run || !canStep(k, q)) continue; if (di && dj && (!canStep(k, j * NN + a) || !canStep(k, b * NN + i))) continue;
-                const c = g[k] + (di && dj ? 1.414 : 1) * NAV.cost[q] + (hot ? danger(q) : 0); if (seen[q] === run && g[q] <= c) continue; g[q] = c; seen[q] = run; from[q] = k; push(q, c + Math.hypot(a - ti, b - tj));
+                const c = g[k] + (di && dj ? 1.414 : 1) * NAV.cost[q] * (lane ? 1 + lane[q] : 1) + (hot ? danger(q) : 0); if (seen[q] === run && g[q] <= c) continue; g[q] = c; seen[q] = run; from[q] = k; push(q, c + Math.hypot(a - ti, b - tj));
             }
         }
         if (done[t] !== run) return []; const p = []; for (let k = t; k !== -1; k = from[k]) p.push({ x: posOf(k % NN), z: posOf((k / NN) | 0) }); return p.reverse();
@@ -57,22 +57,13 @@ function findSpots() {
         // where attackers gather before going in: near the way in, but hidden from the site
         const inside = list.filter((_, i) => i % 5 === 0); STAGE[s.id] = ENTRY[s.id].map(([ex, ez]) => { const L = []; for (let x = ex - 7; x <= ex + 7; x += 1) for (let z = ez - 6; z <= ez + 9; z += 1) if (walkable(x, z) && FROM_T[cellAt(x, z)] < FROM_T[cellAt(ex, ez)] + 6) L.push({ x, z, seen: inside.filter(q => sees({ x, z }, q)).length + Math.hypot(x - ex, z - ez) * .5 }); L.sort((a, b) => a.seen - b.seen); const out = []; for (const p of L) if (out.length < 5 && out.every(q => Math.hypot(p.x - q[0], p.z - q[1]) > 1.8)) out.push([p.x, p.z]); return out; });
     });
-    const mid = MAP.mid.map(([x, z, l]) => ({ x, z, look: { x: l[0], z: l[1] } })); SPOTS.mid = { CT: mid, T: mid };
+    findWays(); const mid = MAP.mid.map(([x, z, l]) => ({ x, z, look: { x: l[0], z: l[1] } })); SPOTS.mid = { CT: mid, T: mid };
 }
 
 // ================================================================ team plans
 // every walkable place with some room around it: where people can appear in deathmatch
 const OPEN = []; function findOpen() { OPEN.length = 0; for (let j = 2; j < NN - 2; j += 3) for (let i = 2; i < NN - 2; i += 3) { const c = j * NN + i; let ok = !NAV.block[c] && NAV.cost[c] === 1; for (const d of [2, -2, 2 * NN, -2 * NN]) if (NAV.block[c + d]) ok = false; if (ok) OPEN.push({ x: posOf(i), z: posOf(j), y: NAV.h[c] }); } }
-const plan = { site: 'A', go: 14, alert: null, retake: false };
-const freshBot = b => Object.assign(b, { tgt: null, react: 0, err: 0, lookAt: null, path: null, goal: null, goalT: 0, think: rnd(.3), spot: null, spotT: 0, stuck: 0, burst: 0, strafe: 1, strafeT: 0, aware: false, rotate: 0, lost: null, shopAt: rnd(.4, 5), inside: false, plantAt: null, jx: rnd(-1.5, 1.5), jz: rnd(-1.5, 1.5), aimPt: null, pathFor: null, repath: 0, lookT: 0, pi: 0, lostT: 0, via: null, waited: 0, hide: null, hideT: 0, nadeT: rnd(1, 5), throwing: null, way: Math.random() < .7 ? 0 : 1 }, { roam: null, see: new Map(), scanT: 0, know: null, heardT: 0, tip: null, chase: false, peek: null, peekT: rnd(1, 3), alts: null, altT: rnd(2, 5), alt: null, pause: 0, dry: 0, stepT: 0, blindTo: null });
-function botsNewRound() {
-    plan.site = Math.random() < .5 ? 'A' : 'B'; plan.go = Math.random() < .25 ? 0 : rnd(14, 27); plan.alert = null; plan.retake = false; plan.switched = false; plan.cutter = null; plan.fieldFor = null; plan.split = Math.random();
-    const ct = bots.filter(b => side(b) === 'CT').sort(() => Math.random() - .5), posts = Math.random() < .5 ? ['A', 'B', 'A', 'B', 'mid'] : ['B', 'A', 'B', 'A', 'mid'];
-    bots.forEach((b, i) => { freshBot(b); if (plan.split > .5) b.way = i % 2; if (plan.split < .2) b.way = 1; b.stage = pick(STAGE[plan.site][b.way]); });
-    ct.forEach((b, i) => { b.post = posts[i % posts.length]; });
-}
-// the bomb is down: everybody reacts at once. Defenders split over the ways in, so they arrive together but not in one line
-function botsBombPlanted() { let n = 0; bots.forEach(b => { b.spot = null; b.goalT = 0; b.via = null; b.chase = false; b.pause = 0; b.rotate = side(b) === 'CT' ? rnd(.1, .5) : 0; if (side(b) === 'CT' && !b.dead) b.via = n++; }); plan.cutter = null; }
+const freshBot = b => Object.assign(b, { tgt: null, react: 0, err: 0, lookAt: null, path: null, goal: null, goalT: 0, think: rnd(.3), spot: null, spotT: 0, stuck: 0, burst: 0, strafe: 1, strafeT: 0, aware: false, rotate: 0, lost: null, shopAt: rnd(.4, 5), inside: false, plantAt: null, jx: rnd(-1.5, 1.5), jz: rnd(-1.5, 1.5), aimPt: null, pathFor: null, repath: 0, lookT: 0, pi: 0, lostT: 0, via: null, waited: 0, hide: null, hideT: 0, nadeT: rnd(1, 5), throwing: null, way: Math.random() < .7 ? 0 : 1, lane: null, legs: [], duty: null, push: null, re: null, outside: null, tapT: 0, tapped: false, haltT: rnd(3, 9), haltL: 1, sit: false, held: false, jig: 1, tempo: rnd(.93, 1.03), checking: null, goAt: 0, slowStart: 0 }, { roam: null, see: new Map(), scanT: 0, know: null, heardT: 0, tip: null, chase: false, peek: null, peekT: rnd(1, 3), alts: null, altT: rnd(2, 5), alt: null, pause: 0, dry: 0, stepT: 0, blindTo: null });
 // a place a few steps away where `t` can't see you, for reloading or when you are hurt
 function coverFrom(b, t) { let best = null, bs = 1e9; const y = heightAt(b.x, b.z); for (let i = 0; i < 20; i++) { const a = i * 2.4, r = 1.6 + (i % 5) * 1.1, x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (!walkable(x, z) || Math.abs(heightAt(x, z) - y) > .5 || !straight(b.x, b.z, x, z, b.y)) continue; if (sight(t, x, y + 1.35, z)) continue; const s = r + (flat({ x, z }, t) < 5 ? 6 : 0); if (s < bs) { bs = s; best = { x, z }; } } return best; }
 const smart = k => Math.random() < G.diff.brain * k;
@@ -106,18 +97,18 @@ function aimNade(b, id, x, z, y, max = 3) {
     for (const v of [22.5, 15, 9.5]) for (const p of [.15, .35, .6, .85, 1.1]) { const dir = basis(yaw, p).f, n = { p: add([b.x, b.y + eyeOf(b), b.z], dir, .35), v: dir.map(q => q * v) }; let t = 0, ok = true; const N = NADES[id]; for (; t < (id === 'smoke' ? 3.6 : N.fuse); t += 1 / 30) { const h = flyStep(n, 1 / 30); if (h && N.fire && h.n[1] > .6) break; if (t < .25 && h) { ok = false; break; } if (id === 'smoke' && t > 1.9 && len(n.v) < .9) break; } if (!ok) continue; const e = Math.hypot(n.p[0] - x, (n.p[1] - y) * .8, n.p[2] - z); if (e < bd) { bd = e; best = { yaw, pitch: p, v, id }; } } return best;
 }
 function planNade(b) {
-    if (!b.nades.length || G.phase !== 'live' || b.throwing || b.work || b.blind > .3) return; const s = side(b), has = id => b.nades.includes(id), S = siteById(plan.site), fire = s === 'T' ? 'molotov' : 'incend', go = (id, x, z, y = heightAt(x, z), m) => { const a = aimNade(b, id, x, z, y, m); if (a) { b.throwing = { ...a, t: 0 }; return true; } return false; };
+    if (!b.nades.length || G.phase !== 'live' || b.throwing || b.work || b.blind > .3) return; const s = side(b), has = id => b.nades.includes(id), S = siteById(s === 'T' && b.duty && !b.inside ? b.duty.site : plan.site), fire = s === 'T' ? 'molotov' : 'incend', go = (id, x, z, y = heightAt(x, z), m) => { const a = aimNade(b, id, x, z, y, m); if (a) { b.throwing = { ...a, t: 0 }; return true; } return false; };
     const matesNear = (x, z, r) => ents.some(o => o !== b && !o.dead && o.squad === b.squad && Math.hypot(o.x - x, o.z - z) < r), B = G.bomb;
     // somebody just ducked out of sight: flush them out
     if (b.lost && !b.tgt && b.lostT > 0 && b.lostT < 1.6 && flat(b, b.lost) > 7) { const { x, z } = b.lost; if (!matesNear(x, z, 5)) { if (has('he') && Math.random() < .5 && go('he', x, z)) return; if (has(fire) && Math.random() < .4 && go(fire, x, z)) return; if (has('flash') && Math.random() < .4 && go('flash', x, z, heightAt(x, z) + 1, 5)) return; } }
     // about to go in: smoke, flash, fire on the site
-    if (s === 'T' && !B) { const left = plan.go - (RULES.roundTime - G.t), d = flat(b, S); if (left < 3.2 && left > -7 && d < 36) { if (has('smoke') && go('smoke', S.x + rnd(-6, 6), S.z - rnd(2, 8), S.y, 7)) return; if (has(fire) && left < 2 && go(fire, S.x + rnd(-5, 5), S.z + rnd(-6, 3), S.y, 5)) return; if (has('flash') && left < 1.2 && go('flash', S.x + rnd(-3, 3), S.z + rnd(0, 6), S.y + 1.5, 7)) return; if (has('he') && left < 1.5 && go('he', S.x + rnd(-5, 5), S.z + rnd(-5, 5), S.y, 5)) return; } }
+    if (s === 'T' && !B) { const left = (b.duty && b.duty.kind === 'decoy' && !b.inside ? plan.show + 2 : plan.go) - (RULES.roundTime - G.t), d = flat(b, S); if (left < 3.2 && left > -7 && d < 36) { if (has('smoke') && go('smoke', S.x + rnd(-6, 6), S.z - rnd(2, 8), S.y, 7)) return; if (has(fire) && left < 2 && go(fire, S.x + rnd(-5, 5), S.z + rnd(-6, 3), S.y, 5)) return; if (has('flash') && left < 1.2 && go('flash', S.x + rnd(-3, 3), S.z + rnd(0, 6), S.y + 1.5, 7)) return; if (has('he') && left < 1.5 && go('he', S.x + rnd(-5, 5), S.z + rnd(-5, 5), S.y, 5)) return; } }
     if (s === 'CT' && plan.alert && !B && time - plan.alert.t < 6) { const A = siteById(plan.alert.site), P = plan.alert; if (flat(b, P) > 7 && !matesNear(P.x, P.z, 5)) { if (has(fire) && go(fire, P.x, P.z)) return; if (has('he') && go('he', P.x, P.z)) return; if (has('smoke') && Math.random() < .5 && go('smoke', P.x, P.z)) return; if (has('flash') && flat(b, A) < 14 && go('flash', P.x, P.z, heightAt(P.x, P.z) + 1.5, 6)) return; } }
-    if (B && !B.done) { const d = flat(b, B), cut = ents.find(e => !e.dead && e.work && e.work.kind === 'defuse'); if (s === 'T' && cut && d > 5) { if (has(fire) && go(fire, B.x, B.z, B.y)) return; if (has('he') && go('he', B.x, B.z, B.y)) return; } if (s === 'CT' && d < 32 && d > 6 && plan.retake) { if (has('flash') && Math.random() < .5 && !matesNear(B.x, B.z, 13) && go('flash', B.x + rnd(-4, 4), B.z + rnd(-4, 4), B.y + 1.5, 7)) return; if (has('smoke') && Math.random() < .4 && go('smoke', B.x, B.z, B.y, 4)) return; } }
+    if (B && !B.done) { const d = flat(b, B), cut = ents.find(e => !e.dead && e.work && e.work.kind === 'defuse'); if (s === 'T' && cut && d > 5) { if (has(fire) && go(fire, B.x, B.z, B.y)) return; if (has('he') && go('he', B.x, B.z, B.y)) return; } if (s === 'CT' && !plan.nadedCamp && memo.camp.length && b.re && b.re.ph > 0) { const c = pick(memo.camp), q = flat(b, c); if (flat(c, B) < 26 && q > 7 && q < 30 && !matesNear(c.x, c.z, 7)) for (const id of ['he', fire, 'flash']) if (has(id) && go(id, c.x, c.z, heightAt(c.x, c.z) + (id === 'flash' ? 1.2 : 0), 4)) { plan.nadedCamp = true; return; } } if (s === 'CT' && d < 32 && d > 6 && plan.retake) { if (has('flash') && Math.random() < .5 && !matesNear(B.x, B.z, 13) && go('flash', B.x + rnd(-4, 4), B.z + rnd(-4, 4), B.y + 1.5, 7)) return; if (has('smoke') && Math.random() < .4 && go('smoke', B.x, B.z, B.y, 4)) return; } }
 }
 
-// Attackers move as a pack so defenders aim a bit steadier to keep rounds even (tuned by simulating matches).
-const EDGE_T = 1.10;
+// How steady the attackers aim next to the defenders (tuned by simulating matches).
+const EDGE_T = .82;
 
 // ================================================================ senses
 // what a bot turns to when something happens at p: p itself if it can be seen, otherwise the last corner on the way there that is in view
@@ -135,7 +126,7 @@ function heardShot(e) {
     bots.forEach(b => { if (!b.dead && b.squad !== e.squad && b.blind <= 0) { const d = flat(b, e); if (d < 26 + 12 * G.diff.sense) hear(b, e.x, e.z, .5 + d * .07, 1.5); } }); }
 function heardDefuse(e) { bots.forEach(b => { if (!b.dead && side(b) === 'T') { b.goalT = 0; b.lookAt = { x: e.x, z: e.z, t: 1.5, fast: true }; } }); }
 // somebody went down: friends close by turn to where it came from, and some go and settle it
-function noticeDeath(t, by) { if (!by || by === t) return; for (const b of bots) if (!b.dead && b !== by && b.squad === t.squad && flat(b, t) < 24 && !b.tgt && smart(1.1)) b.tip = { x: by.x, z: by.z, at: time + rnd(.1, .4) / G.diff.sense, chase: smart(.6) }; }
+function noticeDeath(t, by) { if (!by || by === t) return; learn(t, by); for (const b of bots) if (!b.dead && b !== by && b.squad === t.squad && flat(b, t) < 24 && !b.tgt && smart(1.1)) b.tip = { x: by.x, z: by.z, at: time + rnd(.1, .4) / G.diff.sense, chase: smart(.6) }; }
 // "one at the crates!": friends without a fight of their own look that way after a moment
 function callOut(b, o) { for (const m of bots) if (m !== b && !m.dead && m.squad === b.squad && !m.tgt && flat(m, o) < 32 && !(m.tip && m.tip.at > time) && !(m.know && time - m.know.t < 1.2) && smart(1)) m.tip = { x: o.x, z: o.z, at: time + rnd(.35, .9) / G.diff.sense, chase: flat(m, b) < 13 && smart(.35) }; }
 function lookAround(b) {
@@ -158,7 +149,7 @@ function lookAround(b) {
         const d = flat(best, b); if (best !== b.tgt) { const set = side(b) === (G.bomb ? 'T' : 'CT') && b.goal && !b.goal.act && flat(b, b.goal) <= b.goal.r + .3, warned = b.know && time - b.know.t < 2.5; b.react = G.diff.react * (b.aware ? .55 : set ? rnd(.4, .75) : warned ? rnd(.6, .95) : rnd(.95, 1.35)); const HW = heldW(b); if (HW && HW.kind === 'sniper') b.react += .15; b.err = G.diff.err * (set ? 1.4 : 3); b.dry = 0; b.duck = d > 9 && Math.random() < .38 && !!HWD(b); if (!b.tgt) callOut(b, best); }
         b.tgt = best; b.lost = { x: best.x, z: best.z }; b.lostT = 0; b.chase = false; b.know = { x: best.x, z: best.z, t: time }; best.spotted = time;
         // call out the attack so other defenders can come and help
-        if (side(b) === 'CT' && !G.bomb && !isDM()) { const s = SITES.find(s => flat(best, s) < 24), seen = ents.filter(o => !o.dead && side(o) === 'T' && time - (o.spotted || -99) < 3); if (s && (seen.length > 1 || best.bomb) && (!plan.alert || plan.alert.site !== s.id)) { plan.alert = { site: s.id, t: time, x: best.x, z: best.z }; bots.forEach(o => { if (!o.dead && side(o) === 'CT' && o.post !== s.id && Math.random() < (bots.some(q => q !== o && !q.dead && side(q) === 'CT' && q.post === o.post) || best.bomb ? .9 : .25)) { o.rotate = rnd(.4, 1.8); o.post = s.id; o.spot = null; } }); } }
+        if (!G.bomb && !isDM()) { const s = SITES.find(s => flat(best, s) < 24); if (s && side(b) === 'T') plan.heat[s.id] += .4; if (s && side(b) === 'CT') { const seen = ents.filter(o => !o.dead && side(o) === 'T' && flat(o, s) < 30 && time - (o.spotted || -99) < 3).length; if (seen > 1 || best.bomb) raiseAlert(s.id, seen, !!best.bomb, best.x, best.z); } }
     } else {
         if (b.tgt) { const t = b.tgt; b.tgt = null; b.lostT = rnd(1.2, 2); b.goalT = 0; b.chase = !t.dead && b.hp > 40 && b.reload <= 0 && smart(t.hp < 50 ? .8 : bots.some(o => o !== b && !o.dead && o.squad === b.squad && flat(o, b) < 14) ? .55 : .25); }
         if (hint && !(b.work && b.work.kind === 'defuse')) b.lookAt = { x: hint.x, z: hint.z, t: .7, fast: true };
@@ -172,7 +163,7 @@ function peekAround(b, dt) {
 }
 // while holding a place: mostly the main angle, now and then the other ways in
 function holdLook(b, g, dt) {
-    if (!b.spot || g.look !== b.spot.look) return g.look; if (b.alts === null || b.altsFor !== b.spot) { b.altsFor = b.spot; b.alts = []; if (b.spotId !== 'mid') { const post = !!G.bomb, me_ = side(b), from = me_ === 'CT' ? SPAWN.T : SPAWN.CT, ways = me_ === 'CT' ? ENTRY[b.spotId] : MAP.back[b.spotId], main = Math.atan2(g.look.x - b.x, -(g.look.z - b.z)); for (const w of ways) { const a = angle(b.spot, from, w); if (Math.abs(angDiff(Math.atan2(a.x - b.x, -(a.z - b.z)), main)) > .4) b.alts.push(a); } if (post && G.bomb && me_ === 'T' && sight(b, G.bomb.x, G.bomb.y + .8, G.bomb.z)) b.alts.push({ x: G.bomb.x, z: G.bomb.z }); } }
+    if (!b.spot || g.look !== b.spot.look) return g.look; if (b.alts === null || b.altsFor !== b.spot) { b.altsFor = b.spot; b.alts = []; if (b.spotId.length === 1) { const post = !!G.bomb, me_ = side(b), from = me_ === 'CT' ? SPAWN.T : SPAWN.CT, ways = me_ === 'CT' ? ENTRY[b.spotId] : MAP.back[b.spotId], main = Math.atan2(g.look.x - b.x, -(g.look.z - b.z)); for (const w of ways) { const a = angle(b.spot, from, w); if (Math.abs(angDiff(Math.atan2(a.x - b.x, -(a.z - b.z)), main)) > .4) b.alts.push(a); } if (post && G.bomb && me_ === 'T' && sight(b, G.bomb.x, G.bomb.y + .8, G.bomb.z)) b.alts.push({ x: G.bomb.x, z: G.bomb.z }); } }
     b.altT -= dt; if (b.altT <= 0) { if (b.alt) { b.alt = null; b.altT = rnd(2, 4.5); } else { b.alt = b.alts.length ? pick(b.alts) : null; b.altT = b.alt ? rnd(.7, 1.5) : 3; } } return b.alt || g.look;
 }
 
@@ -181,6 +172,7 @@ const HWD = b => { const W = heldW(b); return W && (W.kind === 'rifle' || W.kind
 function takeSpot(b, id) { const used = bots.filter(o => o !== b && !o.dead && o.squad === b.squad && o.spot).map(o => o.spot), all = SPOTS[id][side(b)], free = all.filter(s => !used.includes(s)); b.spot = pick(free.length ? free : all); b.spotId = id; b.spotT = rnd(9, 18); }
 // deathmatch: chase what you saw or heard, otherwise keep moving to somewhere new
 function dmDecide(b) {
+    if (G.mode === 'zone' && G.zone && (inZone(b) || Math.random() < .85)) { const a = rnd(6.28), r = rnd(.4, ZONE_R - 1.4); b.goalT = inZone(b) ? rnd(2.5, 5) : rnd(1, 2); const x = G.zone.x + Math.cos(a) * r, z = G.zone.z + Math.sin(a) * r; return walkable(x, z) ? { x, z, r: 1 } : { x: G.zone.x, z: G.zone.z, r: 1.6 }; }
     b.goalT = rnd(.3, .6); if (b.lost && b.lostT > -4 && flat(b, b.lost) > 3) return { x: b.lost.x, z: b.lost.z, r: 2.5 }; if (b.know && time - b.know.t < 5 && flat(b, b.know) > 4 && (b.know.go === undefined ? b.know.go = smart(.7) : b.know.go)) return { x: b.know.x, z: b.know.z, r: 3 }; if (b.roam && flat(b, b.roam) > 2.2 && b.roamT > time) return b.roam;
     let best = null, bs = 1e9; for (let i = 0; i < 6; i++) { const p = pick(OPEN), d = flat(p, b); let foe = 60; for (const o of ents) if (!o.dead && o.squad !== b.squad) foe = Math.min(foe, flat(o, p)); const s = Math.abs(d - 22) + foe * .8 + rnd(16); if (s < bs) { bs = s; best = p; } } b.roamT = time + 16; b.roam = { x: best.x, z: best.z, r: 1.5 }; return b.roam;
 }
@@ -195,7 +187,7 @@ function decide(b) {
         if (s === 'T') {
             const cutter = ents.find(e => !e.dead && e.work && e.work.kind === 'defuse'); if (cutter) return { x: B.x, z: B.z, r: 4, look: B, rush: true };
             if (B.t < 7.5 && !living('CT').some(c => flat(c, B) < 9)) return { ...SPAWN.T, r: 3, run: true };
-            return hunt(b, B, 13) || holdAt(B.site);
+            return hunt(b, B, 13) || (b.outside ? { x: b.outside.x, z: b.outside.z, r: .7, look: b.outside.look } : holdAt(B.site));
         }
         // ---- defenders: go at once, one cuts, the others cover. Whoever is at the bomb with nobody cutting starts right away
         if (plan.fieldFor !== B) { plan.field = distField(B); plan.fieldFor = B; }
@@ -205,54 +197,59 @@ function decide(b) {
         // the one who gets it done first. Somebody stuck in a gunfight hands over to a friend who is free
         const score = o => eta(o) + busy(o) - (o === plan.cutter ? 1.2 : 0) - (run(o) < .9 && !o.tgt ? 6 : 0), cut = plan.cutter = able.find(o => o.work && o.work.kind === 'defuse') || able.sort((x, y) => score(x) - score(y))[0] || null;
         const dist = flat(b, B), slack = B.t - eta(b), near = o => o !== b && !o.dead && side(o) === 'CT' && flat(o, B) < 16;
-        // come in from different sides, but never lose more than a moment on it
-        if (typeof b.via === 'number') { const w = [...MAP.back[B.site], ...ENTRY[B.site]], q = w[b.via % w.length], extra = (flat(b, { x: q[0], z: q[1] }) + Math.hypot(q[0] - B.x, q[1] - B.z) - dist) / 4.5; if (dist < 15 || extra > 5 || slack < extra + 6 || flat(b, { x: q[0], z: q[1] }) < 3) b.via = null; else return { x: q[0], z: q[1], r: 2, rush: true }; }
+        // get into position on different sides first, then in together (tactics.js)
+        lookedAt(b); if (!human && foes && !(cut && cut.work)) { const m = retakeMove(b, B, cutT(b), slack); if (m) return hunt(b, b, 9) || m; } else { b.re = { ph: 2, i: -1 }; b.lane = null; }
         if (dist < 22) plan.retake = true;
         if (cut === b && !human) {
             // the bomb is burning: stay out of the fire while there is time for it
             const f = fires.find(f => f.set.has(cellAt(B.x, B.z))); if (f && !b.work && dist > 3 && dist < 9 && slack > f.life - f.t + 1.5) return holdAt(B.site);
             // alone with somebody who just ducked away: wait for him a moment, but only once in a while
             if (foes && b.lost && b.lostT > 0 && flat(b, b.lost) < 24 && slack > 5 && !b.work && b.pause < 1.3 && !ents.some(near)) { b.pause += .35; return { x: B.x, z: B.z, r: .9, look: b.lost, rush: true }; }
+            // time to spare and enemies left: look into the corners first, or start the defuse only to lure somebody out
+            if (foes && !b.work && slack > 7 && dist > 2 && plan.checked.size < Math.min(4, plan.checks.length) && smart(.9)) { const c = cornerToCheck(b, B); if (c && flat(c, B) < 17) return c; }
+            if (foes && b.work && !b.tapped && slack > 7.5 && b.work.t > .35 && smart(.09)) { b.tapped = true; b.tapT = time + rnd(1.1, 2.6); const c = plan.checks.filter(p => spotSees(b, p, 1.1)); b.tapLook = c.length ? pick(c) : null; }
+            if (b.tapT > time && !b.tgt) return { x: B.x + b.jx, z: B.z + b.jz, r: 1.8, look: b.tapLook };
             b.chase = false; return { x: B.x, z: B.z, r: .5, act: 'defuse', rush: true };
         }
         // cover: go after whoever threatens the one at the bomb, otherwise stand close and watch the ways in
-        const h = hunt(b, B, 17); if (h) return h; if (!foes) return { x: B.x, z: B.z, r: 2.5, look: B, rush: true }; if (dist > 13) return { x: B.x, z: B.z, r: 8, look: B, rush: true }; return holdAt(B.site);
+        const h = hunt(b, B, 17); if (h) return h; if (!foes) return { x: B.x, z: B.z, r: 2.5, look: B, rush: true }; if (dist > 15) return { x: B.x, z: B.z, r: 8, look: B, rush: true }; const c = cut && cut.work && smart(.5) ? null : cornerToCheck(b, B); return c || holdAt(B.site);
     }
     if (G.phase === 'over') return null;
     if (s === 'T') {
         const loose = drops.find(d => d.kind === 'bomb'), mates = bots.filter(o => !o.dead && side(o) === 'T');
         if (loose) { const near = mates.sort((a, c) => flat(a, loose) - flat(c, loose)); if (near[0] === b || (near[1] === b && near.length > 2)) return { x: loose.x, z: loose.z, r: .3, rush: true }; }
         // if you carry the bomb, the bots follow you to whichever site you pick
-        if (me.bomb && !me.dead) { const s2 = SITES.find(q => flat(me, q) < 24); if (s2 && plan.site !== s2.id) { plan.site = s2.id; bots.forEach(o => { if (side(o) === 'T') { o.spot = null; o.stage = pick(STAGE[s2.id][o.way]); } }); } }
-        const up = living('T').length, down = ents.filter(e => side(e) === 'T' && e.dead).length; if (!plan.switched && b.bomb && b !== me && down >= 2 && up >= 2 && G.t > 32 && G.t < 75 && flat(b, siteById(plan.site)) > 20 && smart(.03)) { plan.switched = true; plan.site = plan.site === 'A' ? 'B' : 'A'; plan.go = 0; bots.forEach(o => { if (side(o) === 'T') { o.spot = null; o.stage = pick(STAGE[plan.site][o.way]); } }); }
-        const S = siteById(plan.site), late = G.t < 60, played = RULES.roundTime - G.t;
-        if (!b.inside && played < plan.go && !late) { return { x: b.stage[0], z: b.stage[1], r: 1, look: { x: S.x, z: S.z } }; }
-        b.inside = true;
+        if (me.bomb && !me.dead) { const s2 = SITES.find(q => flat(me, q) < 24); if (s2 && plan.site !== s2.id) { plan.site = s2.id; callSite(s2.id, 0); } }
+        const up = living('T').length, down = ents.filter(e => side(e) === 'T' && e.dead).length; if (!plan.switched && b.bomb && b !== me && down >= 2 && up >= 2 && G.t > 32 && G.t < 75 && flat(b, siteById(plan.site)) > 20 && smart(.05)) { plan.switched = true; callSite(plan.heat.A === plan.heat.B ? otherSite(plan.site) : cooler(), rnd(5, 9)); }
+        const wait = beforeGo(b, RULES.roundTime - G.t); if (wait) return wait; const S = siteById(plan.site), leg = nextLeg(b, true); if (leg) return hunt(b, b, 12) || leg;
         if (b.bomb) { if (!b.plantAt || b.plantAt.id !== S.id) { for (let i = 0; i < 40; i++) { const x = S.x + rnd(-S.w / 2 + .8, S.w / 2 - .8), z = S.z + rnd(-S.d / 2 + .8, S.d / 2 - .8); if (walkable(x, z) && Math.abs(heightAt(x, z) - S.y) < .3) { b.plantAt = { x, z, id: S.id }; break; } } } return { x: b.plantAt.x, z: b.plantAt.z, r: .5, act: 'plant' }; }
         return hunt(b, S, 18) || holdAt(plan.site);
     }
     const loose = drops.find(d => d.kind === 'bomb' && living('CT').some(c => flat(c, d) < 14 && sight(c, d.x, d.floor + .4, d.z))); if (loose && plan.alert === null && b.post !== 'mid') { const s2 = SITES.find(q => flat(q, loose) < 13); if (s2 && b.post !== s2.id && Math.random() < .3) { b.post = s2.id; b.spot = null; } }
-    { const S = SITES.find(q => q.id === b.post), h = hunt(b, S || { x: b.x, z: b.z }, 13); if (h) return h; }
+    { const m = defendMoves(b); if (m) return m; } { const S = SITES.find(q => q.id === b.post), h = hunt(b, S || { x: b.x, z: b.z }, 13); if (h) return h; }
     return holdAt(b.post || 'mid');
 }
 
 // ================================================================ moving
 const moveEnt = (e, mx, mz) => slide(e, mx, mz);
 function turnTo(b, yaw, pitch, rate, dt) { const d = angDiff(yaw, b.yaw), k = 1 - Math.exp(-dt * rate); b.yaw += clamp(d * k, -dt * 9, dt * 9); b.pitch += (pitch - b.pitch) * k; return Math.abs(d); }
+// can the whole body walk straight to q? Without this check bots cut corners too early and rub along the wall
+const fits = (b, q) => { for (let i = 1; i < 5; i++) if (hits(lerp(b.x, q.x, i / 4), b.y, lerp(b.z, q.z, i / 4), TALL)) return false; return true; };
+const clearSteps = (b, q) => { const L = Math.hypot(q.x - b.x, q.z - b.z) || 1; for (let s = .2; s < Math.min(L, 1.9); s += .28) { const x = b.x + (q.x - b.x) / L * s, z = b.z + (q.z - b.z) / L * s; if (hits(x, Math.max(b.y, heightAt(x, z)), z, TALL)) return false; } return true; };
 function followPath(b, dt, speed) {
-    const g = b.goal; if (!b.path || b.pathFor !== g || flat(b.pathEnd, g) > .6 || b.repath <= 0) { b.path = findPath(b.x, b.z, g.x, g.z, b.y); b.pathEnd = { x: g.x, z: g.z }; b.pathFor = g; b.repath = rnd(2, 3); b.pi = 0; b.aimPt = null; b.lookT = 0; }
+    const g = b.goal; if (!b.path || b.pathFor !== g || flat(b.pathEnd, g) > .6 || b.repath <= 0) { b.path = findPath(b.x, b.z, g.x, g.z, b.y, b.work || (g.act && flat(b, g) < 12) ? null : b.lane); b.pathEnd = { x: g.x, z: g.z }; b.pathFor = g; b.repath = rnd(2, 3); b.pi = 0; b.aimPt = null; b.lookT = 0; }
     b.repath -= dt; b.lookT -= dt; const p = b.path; if (!p.length) return 0;
-    if (!b.aimPt || b.lookT <= 0 || flat(b, b.aimPt) < .4) { b.lookT = .15; while (b.pi < p.length - 1 && flat(b, p[b.pi]) < .45) b.pi++; let i = Math.min(p.length - 1, b.pi + 18); while (i > b.pi && !straight(b.x, b.z, p[i].x, p[i].z, b.y)) i--; b.aimPt = p[i]; }
+    if (!b.aimPt || b.lookT <= 0 || flat(b, b.aimPt) < .4) { b.lookT = .15; while (b.pi < p.length - 1 && (flat(b, p[b.pi]) < .14 || flat(b, p[b.pi]) < .45 && fits(b, p[b.pi + 1]))) b.pi++; let i = Math.min(p.length - 1, b.pi + 18); while (i > b.pi && !(straight(b.x, b.z, p[i].x, p[i].z, b.y) && clearSteps(b, p[i]))) i--; b.aimPt = p[i]; }
     const dx = b.aimPt.x - b.x, dz = b.aimPt.z - b.z, L = Math.hypot(dx, dz) || 1, x = b.x, z = b.z, st = Math.min(speed * dt, L); moveEnt(b, dx / L * st, dz / L * st);
     const went = Math.hypot(b.x - x, b.z - z); b.stuck = went < st * .3 ? b.stuck + dt : 0; if (b.stuck > .4) { b.repath = 0; b.stuck = 0; const a = rnd(6.28); moveEnt(b, Math.cos(a) * .25, Math.sin(a) * .25); } b.vx = (b.x - x) / dt; b.vz = (b.z - z) / dt; return went;
 }
 
 function botThink(b, dt) {
     tickGun(b, dt); b.hitFlash -= dt; b.vx = b.vz = 0; b.lostT -= dt; b.spotT -= dt;
-    b.lift = b.lift || 0; crouchTo(b, !!b.work || (b.tgt && b.duck && !b.strafing), dt); if (G.phase === 'freeze') { if (b.shopAt > 0) { b.shopAt -= dt; if (b.shopAt <= 0) botShop(b); } return; }
+    b.lift = b.lift || 0; crouchTo(b, !!b.work || (b.tgt && b.duck && !b.strafing) || (!b.tgt && b.sit && b.held), dt); if (G.phase === 'freeze') { if (b.shopAt > 0) { b.shopAt -= dt; if (b.shopAt <= 0) botShop(b); } return; }
     b.think -= dt; if (b.think <= 0) { b.think = rnd(.09, .15); if (G.phase === 'live') lookAround(b); else b.tgt = null; } b.nadeT -= dt; if (b.nadeT <= 0 && !b.tgt) { b.nadeT = rnd(.35, .8); planNade(b); } if (b.tgt && b.tgt.dead) b.tgt = null;
     b.goalT -= dt; if (b.rotate > 0) b.rotate -= dt; else if (b.goalT <= 0) { const g = decide(b), o = b.goal; if (!(g && o && flat(g, o) < .3 && g.act === o.act && g.look === o.look)) b.goal = g; }
-    const g = b.goal, W = heldW(b) || WEAPONS.knife, speed = 4.7 * (W ? W.speed : 250) / 250, at = g && flat(b, g) <= g.r;
+    const g = b.goal, W = heldW(b) || WEAPONS.knife, sneaky = g && !b.lost && ((g.calm && flat(b, g) < 15) || (g.sneak && flat(b, g) < 9)), speed = 4.7 * (W ? W.speed : 250) / 250 * (sneaky ? .52 : b.tempo || 1), at = g && flat(b, g) <= g.r;
     // keep a loaded gun in hand; fall back to the pistol when the big gun is dry
     const pg = b.guns.primary, want = pg && (pg.ammo || pg.reserve) ? 'primary' : b.guns.pistol && (b.guns.pistol.ammo || b.guns.pistol.reserve) ? 'pistol' : 'knife'; if (b.throwing && (b.tgt || b.work)) b.throwing = null; 
     // the magazine ran dry with somebody right there: draw the pistol, reload later
@@ -273,7 +270,7 @@ function botThink(b, dt) {
         }
         // empty gun or badly hurt: get out of sight for a moment instead of standing there
         b.hideT -= dt; if (!b.hide && b.hideT <= 0 && d > 4 && !W.melee && (b.reload > .5 || (b.hp < 38 && t.hp > 30))) { b.hideT = rnd(2.2, 4); if (smart(.8)) b.hide = coverFrom(b, t); }
-        if (b.hide) { const h = b.hide, L = flat(b, h); if (L < .3 || b.hideT < .6) b.hide = null; else { const x = b.x, z = b.z, v = 5 * dt; moveEnt(b, (h.x - b.x) / L * Math.min(v, L), (h.z - b.z) / L * Math.min(v, L)); b.vx = (b.x - x) / dt; b.vz = (b.z - z) / dt; b.duck = false; b.repath = 0; if (Math.hypot(b.vx, b.vz) < 1) b.hide = null; fall(b, dt); b.step += Math.hypot(b.vx, b.vz) * dt; if (b.step - (b.stepS || 0) > 2.3) { b.stepS = b.step; Sound.at('step', b); } return; } }
+        if (b.hide) { const h = b.hide, L = flat(b, h); if (L < .3 || b.hideT < .6) b.hide = null; else { const x = b.x, z = b.z, v = 5 * dt; moveEnt(b, (h.x - b.x) / L * Math.min(v, L), (h.z - b.z) / L * Math.min(v, L)); b.vx = (b.x - x) / dt; b.vz = (b.z - z) / dt; b.duck = false; b.repath = 0; if (Math.hypot(b.vx, b.vz) < 1) b.hide = null; fall(b, dt); b.step += Math.hypot(b.vx, b.vz) * dt; strideOf(b, Math.hypot(b.vx, b.vz) > 2.9); return; } }
         // no shot for a while (a friend in the way, too far for this gun): change position
         b.dry = b.cool > 0 || b.reload > 0 || b.react > 0 ? 0 : b.dry + dt; const stale = b.dry > .5; if (stale && b.strafeT > .5) { b.strafeT = rnd(.5, .9); b.strafing = true; b.strafe = -b.strafe || 1; b.dry = .2; }
         // step side to side between bursts, close in with short-range guns
@@ -285,11 +282,14 @@ function botThink(b, dt) {
         if (at) b.peek = null; else peekAround(b, dt); const watch = b.lookAt || (b.lostT > 0 && b.lost) || (at && g.look ? holdLook(b, g, dt) : b.peek) || null, face = (p, rate) => turnTo(b, Math.atan2(p.x - b.x, -(p.z - b.z)) + (at ? Math.sin(time * .7 + b.x) * .22 : 0), 0, rate, dt);
         if (g.act === 'defuse' && (at || flat(b, G.bomb) < 1.62 && (b.work || flat(b, g) < 1 || b.stuck > .05 || !b.path || b.pi >= b.path.length - 1)) && canDefuse(b)) { turnTo(b, b.yaw, -.6, 5, dt); workOn(b, 'defuse', dt); }
         else if (at && g.act === 'plant' && canPlant(b)) { turnTo(b, b.yaw, -.6, 5, dt); workOn(b, 'plant', dt); }
-        else { b.work = null; if (!at) { followPath(b, dt, speed); if (b.lookAt && b.lookAt.fast) face(b.lookAt, 12); else if (watch && !g.run) face(watch, 7); else if (b.aimPt) face(b.aimPt, 7); } else if (watch) face(watch, watch.fast ? 12 : 6); else b.pitch *= .9; }
+        else { b.work = null; b.held = at && !!g.look;
+            // stop and listen now and then on the way, shift a little while holding a place: nobody stands like a statue
+            b.haltT -= dt; if (!at && g.calm && b.haltT < 0) { if (b.haltT < -b.haltL) { b.haltT = rnd(4, 11); b.haltL = smart(.6) ? rnd(.5, 1.7) : 0; } } else if (at && g.look && b.haltT < 0) { const u = -b.haltT / .62; if (u > 1) { b.haltT = rnd(2.5, 8); b.jig = Math.random() < .5 ? -1 : 1; b.sit = Math.random() < .3; } else if (!b.sit) { const R_ = basis(b.yaw, 0).r, v = b.jig * (u < .5 ? 1 : -1) * 1.5 * dt; moveEnt(b, R_[0] * v, R_[2] * v); b.vx = R_[0] * v / dt; b.vz = R_[2] * v / dt; } }
+            if (!at) { if (!(g.calm && b.haltT < 0)) followPath(b, dt, speed); if (b.lookAt && b.lookAt.fast) face(b.lookAt, 12); else if (watch && !g.run) face(watch, 7); else if (b.aimPt) face(b.aimPt, 7); } else if (watch) face(watch, watch.fast ? 12 : 6); else b.pitch *= .9; }
     } else { b.work = null; b.pitch *= .95; }
     // do not stand inside each other
     for (const o of ents) { if (o === b || o.dead) continue; const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz); if (d < .8 && d > 1e-3 && !b.work) moveEnt(b, dx / d * (.8 - d) * 5 * dt, dz / d * (.8 - d) * 5 * dt); }
-    fall(b, dt); b.step += Math.hypot(b.vx, b.vz) * dt; if (b.step - (b.stepS || 0) > 2.3) { b.stepS = b.step; Sound.at('step', b); }
+    fall(b, dt); b.step += Math.hypot(b.vx, b.vz) * dt; strideOf(b, Math.hypot(b.vx, b.vz) > 2.9);
 }
 function mateInWay(b, d) { const f = basis(b.yaw, 0).f; return ents.some(o => { if (o === b || o.dead || o.squad !== b.squad) return false; const x = o.x - b.x, z = o.z - b.z, al = x * f[0] + z * f[2]; return al > 0 && al < d && Math.abs(x * f[2] - z * f[0]) < .45; }); }
 function updateBots(dt) { for (const b of bots) if (!b.dead) botThink(b, dt); }

@@ -19,7 +19,7 @@ const MATCHES = { short: { label: 'Short', win: 4, half: 3 }, normal: { label: '
 
 // deathmatch: kills to win and seconds on the clock, for teams of five and for 1 against 1
 const DEATHMATCH = { short: { goal: 25, duel: 10, time: 300 }, normal: { goal: 50, duel: 20, time: 600 }, long: { goal: 100, duel: 30, time: 900 } }, DM_WAIT = 2, DM_SAFE = 1.5;
-const MODES = { bomb: 'Casual', comp: 'Competitive', dm: 'Deathmatch' };   // competitive: hard bots and a map nobody picked
+const MODES = { bomb: 'Casual', comp: 'Competitive', dm: 'Deathmatch', ladder: 'Gun Ladder', zone: 'Hot Zone', moon: 'Moon Shots' };   // competitive: hard bots and a map nobody picked
 
 const MONEY = {
     start: 800, max: 16000,

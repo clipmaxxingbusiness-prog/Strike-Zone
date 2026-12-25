@@ -72,12 +72,18 @@ const SYN = (() => {
     const pitch = id => { const W = WEAPONS[id] || {}; return W.slot === 'pistol' ? 1.28 : W.kind === 'smg' ? 1.12 : W.kind === 'mg' ? .74 : W.kind === 'sniper' ? .84 : W.kind === 'shotgun' ? .86 : .94 + (hash(id) % 9) * .018; };
 
     // ---------------------------------------------------------------- footsteps, by floor
+    // A shoe on the ground is not a tone and not a click: a short soft thud, the sole rolling off, a little grit. So everything here is
+    // filtered noise. Heel and toe blend into one another, and all eight versions differ in weight, length and brightness.
+    const thud = (r, f, d, a = .004) => { const x = noise(.16, r); filt(x, 'low', f, .6); filt(x, 'low', f * 1.5, .6); filt(x, 'high', 150, .7); return one(shape(x, a, d)); };
+    const rub = (r, s, f, w, from, top) => { const x = filt(filt(noise(s, r), 'high', f / w, .6), 'low', f * w, .6), n = x.length; let g = 0; for (let i = 0; i < n; i++) { const t = i / n, e = t < top ? t / top : (1 - t) / (1 - top); if (i % 90 === 0) g = .72 + r() * .28; x[i] *= e * e * g; } return one(x); };
     function step(kind, v) {
-        const r = dice(hash(kind) + v * 131), o = zero(.26), heel = (t, g, f) => { put(o, tone(.09, f * 1.9, f * 1.2, .016), t, g * .42); put(o, one(hiss(.07, 'band', f * 6.5, .8, .001, .011, r)), t, g * .85); };
-        if (kind === 'snow') { for (let i = 0; i < 46; i++) { const t = .012 + Math.pow(r(), .8) * .15; put(o, hiss(.018, 'band', 1500 + r() * 2600, 1.4, .0005, .0032 + r() * .003, r), t, (.35 + r() * .8) * Math.sin(Math.min(1, t / .15) * Math.PI) * .9 + .15); } put(o, tone(.1, 150, 95, .025), 0, .22); return peak(o, .8); }
-        if (kind === 'sand') { heel(0, .7, 88); put(o, one(hiss(.17, 'band', 2300, .5, .018, .038, r)), .008, .6); put(o, one(hiss(.10, 'band', 3600, .7, .012, .022, r)), .085, .38); return peak(o, .8); }
-        if (kind === 'grass') { heel(0, .75, 80); put(o, one(hiss(.18, 'band', 3100, .5, .022, .030, r)), .004, .55); for (let i = 0; i < 14; i++) put(o, hiss(.02, 'band', 3500 + r() * 3000, 2, .001, .003, r), .02 + r() * .13, .35); return peak(o, .8); }
-        heel(0, 1, 105); heel(.052 + r() * .016, .55, 150); put(o, clack(kind === 'metal' ? 900 : 1500, r, { d: .010, metal: kind === 'metal' ? .5 : .1, dull: .6 }), .001, .45); put(o, hiss(.09, 'band', 4200, .6, .006, .014, r), .05, .30); if (kind === 'metal') put(o, ring(.24, 310, .05, r, 5), 0, .22); return peak(o, .8);
+        const r = dice(hash(kind) + v * 131 + 5), o = zero(.30), w = .85 + r() * .3, roll = .055 + r() * .03, soft = { snow: .55, sand: .8, grass: .75 }[kind] || 1;
+        put(o, thud(r, 620 * w, .018 * w + .005), 0, .85 * soft); put(o, thud(r, 820 * w, .013), roll, (.38 + r() * .18) * soft);   // heel, then the ball of the foot
+        if (kind === 'snow') { put(o, rub(r, .17, 1300 * w, 1.9, 0, .45), .008, .62); for (let i = 0; i < 34; i++) put(o, hiss(.014, 'low', 1900 + r() * 900, .6, .0012, .003, r), .02 + r() * .13, .10 + r() * .12); }
+        else if (kind === 'sand') { put(o, rub(r, .16, 1150 * w, 2.0, 0, .30), .006, .42); put(o, rub(r, .12, 1700 * w, 1.8, 0, .4), roll + .02, .20); }
+        else if (kind === 'grass') { put(o, rub(r, .18, 1500 * w, 1.9, 0, .35), .004, .40); put(o, rub(r, .10, 2300 * w, 1.6, 0, .5), roll, .13); }
+        else { put(o, rub(r, .08, 1050 * w, 1.9, 0, .18), .002, .42); put(o, rub(r, .12, 1700 * w, 1.8, 0, .4), roll + .012, .16 + r() * .10); }
+        filt(o, 'low', kind === 'snow' ? 3200 : 2600, .6); return peak(o, .8);
     }
 
     // ---------------------------------------------------------------- everything else
@@ -91,7 +97,7 @@ const SYN = (() => {
         headhit: r => peak(seq(.34, [[0, ring(.32, 2350, .062, r, 6, .8), .5], [0, clack(3000, r, { d: .02, metal: 1, dull: .3 }), .9], [0, tone(.08, 420, 200, .018), .7]]), .9),
         ouch: (r, v) => peak(seq(.34, [[0, one(hiss(.08, 'low', 900, .7, .001, .018, r)), .7], [0, tone(.12, 180, 95, .022), .4], [.03, one(vowel(.24, 165 + v * 14, 105, [[620, 1.2, 5], [1150, .7, 6], [2500, .25, 6]], r)), .8]]), .8),
         die: (r, v) => peak(seq(.95, [[0, one(vowel(.36, 175 + v * 18, 82, [[560, 1.2, 5], [1020, .7, 6], [2400, .22, 6]], r)), .75], [.34, tone(.18, 150, 75, .03), .4], [.34, one(hiss(.2, 'low', 1000, .6, .003, .035, r)), .7], [.47, tone(.14, 120, 70, .02), .22], [.47, one(hiss(.2, 'band', 1500, .6, .004, .03, r)), .4], [.52, clack(1300, r, { d: .02, metal: .7 }), .4]]), .85),
-        land: r => peak(seq(.24, [[0, tone(.14, 170, 85, .025), .4], [0, one(hiss(.12, 'low', 1100, .6, .001, .022, r)), .9], [.03, one(hiss(.14, 'band', 2400, .6, .006, .024, r)), .45]]), .85),
+        land: r => peak(filt(seq(.28, [[0, thud(r, 560, .032), 1], [.018, thud(r, 440, .030), .5], [.02, rub(r, .16, 1100, 2, 0, .3), .35]]), 'low', 2800, .6), .85),
         beep: () => peak(filt(seq(.16, [[0, tone(.14, 1010, 1010, .05, .8, .001), 1], [0, tone(.14, 2020, 2020, .035, .3, .001), .35]]), 'low', 5200), .8),
         planting: r => seq(2.8, [...[.25, .67, 1.09, 1.51, 1.93, 2.35].map((t, i) => [t, seq(.12, [[0, tone(.09, [1209, 1336, 1477][i % 3], [1209, 1336, 1477][i % 3], .03), .35], [0, tone(.09, 770 + i % 2 * 82, 770 + i % 2 * 82, .03), .35], [0, clack(2600, r, { d: .008, metal: .2, dull: .3 }), .35]])]), [0, slide(.2, 1400, r), .5]]),
         planted: () => chord([[0, 392, .8], [.13, 392, .8], [.26, 587, 1], [.26, 294, .6]], .16, .6, .95),
@@ -124,6 +130,12 @@ const SYN = (() => {
         const r = dice(hash(id)), S = 11, wind = (f, g, w) => { const x = filt(noise(S, r), 'low', f), y = zero(S); for (let i = 0; i < x.length; i++) { const t = i / SR; y[i] = x[i] * g * (.55 + .3 * Math.sin(T2 * t * w / S) + .15 * Math.sin(T2 * t * (w * 2 + 1) / S + 1)); } return y; }, o = zero(S);
         const bird = (t, f, n, g) => { for (let k = 0; k < n; k++) put(o, tone(.10, f * (1.25 - r() * .1), f * (.9 + r() * .2), .03, 0, .012), t + k * (.12 + r() * .03), g); }, bug = (f, rate, g) => { for (let i = 0; i < o.length; i++) { const t = i / SR; o[i] += Math.sin(T2 * f * t) * Math.max(0, Math.sin(T2 * Math.round(rate * S) / S * t)) ** 6 * g * (.6 + .4 * Math.sin(T2 * t * 2 / S)); } };
         if (id === 'serpent') { put(o, wind(500, .5, 2)); bug(4300, 7, .030); bug(5150, 11, .018); for (let i = 0; i < 7; i++) bird(r() * (S - 1.2), 1700 + r() * 2100, 2 + Math.floor(r() * 4), .05 + r() * .06); } else if (id === 'frostport') { put(o, wind(420, 1.3, 3)); put(o, filt(wind(2600, .5, 2), 'band', 900, 1.5), 0, .8); for (const t of [2.2, 2.75, 7.4]) put(o, tone(.42, 1500, 900, .16, .5, .04), t, .045); put(o, tone(2.4, 98, 97, .8, .7, .2), 4.6, .06); }
+        else if (id === 'brugg') { put(o, wind(420, .5, 2)); put(o, filt(wind(900, .5, 6), 'band', 620, 1.2), 0, .5); for (const t of [2.0, 2.5, 7.8]) put(o, tone(.38, 1450, 950, .15, .5, .04), t, .03); bird(5.1, 2700, 3, .04); for (const t of [3.6, 4.8]) { put(o, tone(2.2, 523, 523, .7, 0, .004), t, .035); put(o, tone(1.8, 1382, 1382, .5, 0, .004), t, .014); } }
+        else if (id === 'redrock') { put(o, wind(520, 1.2, 2)); put(o, filt(wind(2200, .5, 1), 'band', 760, 2), 0, .5); bug(4100, 9, .022); put(o, tone(.9, 1900, 1150, .3, .3, .05), 6.4, .035); }
+        else if (id === 'lantern') { put(o, filt(noise(S, r), 'high', 1400), 0, .050); put(o, wind(300, .7, 2)); for (let i = 0; i < 90; i++) put(o, tone(.03, 1400 + r() * 2600, 900, .008, 0, .001), r() * (S - .1), .010 + r() * .028); for (let i = 0; i < o.length; i++) { const t = i / SR; o[i] += (Math.sin(T2 * 100 * t) * .5 + Math.sin(T2 * 200 * t) * .3) * .018; } }
+        else if (id === 'corvin') { put(o, wind(460, .9, 2)); put(o, filt(wind(2400, .4, 3), 'band', 1100, 1.4), 0, .5); for (const t of [1.6, 2.1, 2.6, 8.2, 8.7]) put(o, tone(.26, 640, 520, .10, .6, .02), t, .040); bird(5.0, 2200, 4, .04); }
+        else if (id === 'transit') { put(o, wind(260, .9, 2)); for (let i = 0; i < o.length; i++) { const t = i / SR; o[i] += (Math.sin(T2 * 50 * t) * .5 + Math.sin(T2 * 100 * t) * .4) * .030; } for (const [t, f] of [[4.0, 659], [4.45, 523], [4.9, 587], [5.35, 392]]) put(o, tone(1.1, f, f, .35, 0, .008), t, .032); }
+        else if (id === 'palmera') { const w = filt(noise(S, r), 'low', 1500); for (let i = 0; i < w.length; i++) { const t = i / SR; o[i] += w[i] * .42 * Math.max(0, .5 - .5 * Math.cos(T2 * t * 2 / S)) ** 2; } put(o, wind(500, .35, 3)); for (const t of [1.4, 1.9, 6.6]) put(o, tone(.4, 1500, 900, .15, .5, .04), t, .035); bug(4600, 12, .012); }
         else if (id === 'vigna') { put(o, wind(560, .5, 2)); bug(4700, 14, .022); bird(1.4, 2500, 4, .06); bird(5.8, 3000, 3, .05); bird(8.6, 2300, 5, .05); } else if (id === 'depot') { put(o, wind(300, 1, 2)); for (let i = 0; i < o.length; i++) { const t = i / SR; o[i] += (Math.sin(T2 * 60 * t) * .5 + Math.sin(T2 * 120 * t) * .4 + Math.sin(T2 * 180 * t) * .16) * .05; } bug(3900, 5, .014); for (const t of [3.1, 8.2]) put(o, ring(1.2, 260, .22, r, 5), t, .03); } else { put(o, wind(430, 1.15, 3)); put(o, filt(wind(3000, .5, 5), 'band', 1500, .8), 0, .5); bird(6.1, 2100, 2, .03); }
         return loopy(peak(o, .5));
     }
