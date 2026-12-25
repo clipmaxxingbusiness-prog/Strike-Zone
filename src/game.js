@@ -123,12 +123,22 @@ function kill(t, by, o = {}) {
 // reloading, cooldown and recoil recovery, shared by you and the bots
 function tickGun(e, dt) {
     e.cool -= dt; e.draw = Math.max(0, (e.draw || 0) - dt); e.muzzle -= dt; e.blind = Math.max(0, e.blind - dt); e.thr = Math.max(0, e.thr - dt); e.lift = (e.lift || 0) * Math.exp(-dt * 14); e.heat = Math.max(0, e.heat - dt * 3.4); const k = Math.exp(-dt * (e.cool > -.05 && e.shots ? 3.2 : 12)); e.punchP *= k; e.punchY *= k; if (e.cool < -.18) e.shots = 0;
-    if (e.reload > 0 && held(e)) { e.reload -= dt; if (e.reload <= 0) { const g = held(e), n = Math.min(WEAPONS[g.id].mag - g.ammo, g.reserve); g.ammo += n; g.reserve -= n; } }
+    if (e.reload > 0 && held(e) && e.sh) { shellTick(e, dt); } else if (e.reload > 0 && held(e)) { e.reload -= dt; if (e.reload <= 0) { const g = held(e), n = Math.min(WEAPONS[g.id].mag - g.ammo, g.reserve); g.ammo += n; g.reserve -= n; } }
 }
-function startReload(e) { const g = held(e); if (!g || e.reload > 0 || e.work) return; const W = WEAPONS[g.id]; if (!W.mag || g.ammo >= W.mag || g.reserve <= 0) return; e.reload = W.reload; e.zoom = 0; Sound.reload(W.id, W.reload, e); }
+function startReload(e) { const g = held(e); if (!g || e.reload > 0 || e.work) return; const W = WEAPONS[g.id]; if (!W.mag || g.ammo >= W.mag || g.reserve <= 0) return; e.zoom = 0; e.sh = null;
+    if (W.shell) { const n = Math.min(W.mag - g.ammo, g.reserve), wait = Math.max(0, e.cool - .1); e.sh = { t: -wait, n, done: 0, each: W.shell }; e.reload = wait + SHELL_IN + n * W.shell + SHELL_OUT; return; }
+    e.reload = W.reload; Sound.reload(W.id, W.reload, e); }
+// Shotguns with a tube are loaded shell by shell. Every shell counts as soon as it is in, and pulling the trigger ends the loading
+const SHELL_IN = .40, SHELL_OUT = .35;
+function shellTick(e, dt) {
+    const S = e.sh, g = held(e); S.t += dt; e.reload -= dt; while (S.done < S.n && S.t >= SHELL_IN + (S.done + .86) * S.each) { S.done++; g.ammo++; g.reserve--; Sound.part('shell', g.id, e); }
+    if (!S.end && S.t >= SHELL_IN + S.n * S.each + .10) { S.end = true; if (g.id !== 'xm1014') { Sound.part('back', g.id, e); Sound.part('fwd', g.id, e, .15); } } if (e.reload <= 0) { e.reload = 0; e.sh = null; }
+}
+// stop loading and get the gun up; true = there is something in it to shoot
+function breakReload(e) { const g = held(e); if (!(e.reload > 0) || !e.sh || !g || !WEAPONS[g.id].shell || g.ammo < 1) return false; e.reload = 0; e.sh = null; e.cool = Math.max(e.cool, .10); if (e === me) Sound.hush(); return true; }
 // pull the trigger if the gun is ready; spreadFn gives the aim error
 function trigger(e, spreadFn, heavy) {
-    const g = held(e); if (!g || e.cool > 0 || e.reload > 0) return false; const W = WEAPONS[g.id]; e.stab = !!heavy;
+    if (e.reload > 0) breakReload(e); const g = held(e); if (!g || e.cool > 0 || e.reload > 0) return false; const W = WEAPONS[g.id]; e.stab = !!heavy;
     if (W.mag && g.ammo <= 0) { if (g.reserve > 0) startReload(e); else if (e === me && trig) { Sound.play('empty'); trig = false; } return false; } if (W.mag) g.ammo--; e.cool = heavy ? .95 : 60 / W.rpm; shoot(e, spreadFn(W)); if (e.bought[W.slot]) e.bought[W.slot].used = true;
     e.shots++; e.heat = Math.min(4, e.heat + 1); const climb = e.shots < 9 ? 1 : .45, kick = W.kick * DEG * climb * (e.zoom ? .8 : 1) * (1 - .22 * e.cr); e.punchP += kick * rnd(.9, 1.1); e.punchY += W.side * DEG * Math.sin(e.shots * .75) * Math.min(1, e.shots / 5); if (W.mag && g.ammo === 0 && g.reserve > 0 && (e !== me || cfg.autoRe)) startReload(e); return true;
 }

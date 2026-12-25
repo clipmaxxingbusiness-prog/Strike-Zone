@@ -265,6 +265,8 @@ function botThink(b, dt) {
         b.work = null; b.aware = true; const s0 = side(b), t = b.tgt, d = flat(b, t); b.react -= dt; b.err += (G.diff.err * edgeOf(b) - b.err) * (1 - Math.exp(-dt * 1.6));
         const aimY = b.aimHead ? 1.6 - .48 * t.cr : 1.15 - .36 * t.cr, yaw = Math.atan2(t.x - b.x, -(t.z - b.z)), pit = Math.atan2(t.y + aimY - (b.y + eyeOf(b)), d), off = turnTo(b, yaw - b.punchY * .8, pit - b.punchP * .8, 11, dt);
         const tv = Math.hypot(t.vx, t.vz), sn = W.kind === 'sniper', range = W.melee ? 1.6 : W.pellets ? 9 : sn ? 70 : W.kind === 'smg' ? 15 : W.slot === 'pistol' ? 20 : 48; b.zoom = W.scope ? 1 : 0;
+        // a shotgun half full is better than none: stop loading as soon as somebody is close enough
+        if (b.sh && b.reload > 0 && b.react <= .1 && d < range * 1.3 && (held(b).ammo > 1 || d < 5)) breakReload(b);
         if (b.react <= 0 && off < .13 + .3 / Math.max(1, d) && d < range * 1.8 && b.reload <= 0) {
             const e = b.err * (1 - .15 * b.cr) * (sn ? .55 : 1) * (1 + tv * .09), z = b.yaw, q = b.pitch; if (b.cool <= 0 && !(sn && b.strafing)) { b.yaw += gauss() * e * 2; b.pitch += gauss() * e * 1.5; if (!mateInWay(b, d) && trigger(b, w => w.spread + b.heat * w.kick * DEG * .14)) { b.burst++; b.aimHead = Math.random() < G.diff.head; if (!W.auto || sn) b.cool += rnd(.05, .22) + (W.slot === 'pistol' ? .06 : 0); else if (b.burst >= (d > 18 ? 4 : d > 9 ? 8 : 14)) { b.burst = 0; b.cool += rnd(.22, .5); } } b.yaw = z; b.pitch = q; }
         }
