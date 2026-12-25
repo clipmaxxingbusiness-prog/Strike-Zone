@@ -15,7 +15,8 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 - **Eleven maps:** Sahil, Serpent, Frostport, Vigna, Depot, Brugg, Redrock, Lantern, Corvin, Transit and Palmera. Each has its own special area, such as a cargo ship to board, a hedge maze, a flooded cave or a train that runs right through
 - **Bots** in three difficulties that see, hear and warn each other
 - **Play with friends:** up to 10 people, bots fill the empty places
-- **Agents, 359 skins, ten cases and ten kinds of knives**, paid with play money only
+- **Agents, 699 skins, twenty cases, eighteen kinds of knives and 40 pairs of gloves**, paid with play money only
+- **Market** to buy any skin directly, and an inventory in the pause menu to change skins during a match
 
 ## Controls (computer)
 

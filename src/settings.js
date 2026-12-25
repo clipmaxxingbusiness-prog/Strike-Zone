@@ -12,7 +12,7 @@ const cbinds = store.get('sz-casekeys', CASEBINDS), bindsOf = k => k in CASEBIND
 const cfg = store.get('sz-settings', DEFAULTS), binds = store.get('sz-keys', BINDS), career = store.get('sz-career', { kills: 0, deaths: 0, heads: 0, matches: 0, wins: 0 });
 { let old = {}; try { old = JSON.parse(localStorage.getItem('sz-keys') || '{}'); } catch (e) { /* no saved keys */ } for (const k of ['crouch', 'crouch2', 'inspect']) if (!(k in old) && Object.values(old).includes(BINDS[k])) binds[k] = ''; }   // keep keys you had already given to something else
 const saveCareer = () => store.set('sz-career', career);
-const AUTOKEY = PHONE ? 'sz-auto-phone3' : 'sz-auto3'; let autoLevel = store.get(AUTOKEY, { q: PHONE ? 'medium' : 'ultra' }).q; if (!QUALITY[autoLevel]) autoLevel = 'medium';
+const AUTOKEY = PHONE ? 'sz-auto-phone3' : 'sz-auto4'; let autoLevel = store.get(AUTOKEY, { q: PHONE ? 'medium' : 'ultra' }).q; if (!QUALITY[autoLevel]) autoLevel = 'medium';
 const vfov = h => 2 * Math.atan(Math.tan(h * DEG / 2) * 9 / 16);
 const keyLabel = c => !c ? 'none' : c.startsWith('Mouse') ? ['Left click', 'Wheel click', 'Right click', 'Mouse 4', 'Mouse 5'][+c[5]] || c : ({ Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', AltLeft: 'Left Alt', Tab: 'Tab', CapsLock: 'Caps Lock' })[c] || c.replace(/^Key|^Digit/, '').replace('Arrow', '');
 const keyName = a => keyLabel(bindsOf(a)[a]), caseKbd = a => PHONE || !cbinds[a] ? '' : ` <kbd>${keyName(a)}</kbd>`;

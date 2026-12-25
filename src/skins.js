@@ -1,8 +1,8 @@
 // STRIKE ZONE — skins: every design is painted by code onto a flat side view of the gun, then wrapped around the 3D model.
 'use strict';
 const RARITY = [
-    { name: 'Consumer Grade', c: '#b0c3d9', odds: 36, sell: 4 }, { name: 'Industrial Grade', c: '#6fb2f0', odds: 27, sell: 9 }, { name: 'Mil-Spec', c: '#4b69ff', odds: 20.5, sell: 24 }, { name: 'Restricted', c: '#8847ff', odds: 11, sell: 70 },
-    { name: 'Classified', c: '#d32ce6', odds: 4, sell: 250 }, { name: 'Covert', c: '#eb4b4b', odds: 1.1, sell: 900 }, { name: 'Rare Special', c: '#ffc935', odds: .4, sell: 3000 }];
+    { name: 'Consumer Grade', c: '#b0c3d9', odds: 35.6, sell: 4 }, { name: 'Industrial Grade', c: '#6fb2f0', odds: 27, sell: 9 }, { name: 'Mil-Spec', c: '#4b69ff', odds: 20.5, sell: 24 }, { name: 'Restricted', c: '#8847ff', odds: 11, sell: 70 },
+    { name: 'Classified', c: '#d32ce6', odds: 4, sell: 250 }, { name: 'Covert', c: '#eb4b4b', odds: 1.1, sell: 900 }, { name: 'Rare Special', c: '#ffc935', odds: .8, sell: 3000 }];
 const WEARS = [[.07, 'Factory New'], [.15, 'Minimal Wear'], [.38, 'Field-Tested'], [.45, 'Well-Worn'], [1, 'Battle-Scarred']], wearName = w => WEARS.find(q => w <= q[0])[1];
 const CASES = { S: { name: 'Street Case', about: 'Graffiti, hot rods and comic books', c: ['#e4572e', '#2b2d33', '#ffd23f'] }, J: { name: 'Jungle Case', about: 'Snakes, idols and deep green', c: ['#2f7d4f', '#1d2b1f', '#e0b53c'] }, N: { name: 'Neon Case', about: 'Synthwave, circuits and outer space', c: ['#7a2ff7', '#141022', '#2ff3e0'] }, M: { name: 'Myth Case', about: 'Dragons, demons and old legends', c: ['#a3202c', '#1c1214', '#f0c36a'] }, F: { name: 'Frost Case', about: 'Ice, storms and the deep sea', c: ['#3fa9d6', '#13212e', '#f2fbff'] } };
 const CASE_PRICE = 100;

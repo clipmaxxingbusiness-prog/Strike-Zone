@@ -90,9 +90,11 @@ function netThrew(e, id, p, v) { if (!NET.on) return 0; const nid = (NET.host ? 
 
 // ================================================================ messages the host understands
 const HOST_ON = {
+    // somebody changed skins during the match
+    dress(eq, wear) { this.eq = cleanEq(eq); this.wear = cleanWear(wear); const e = this.ent; if (!e || e.net !== this) return; e.eq = this.eq; e.wear = this.wear; for (const g of Object.values(e.guns)) if (g) { const q = e.eq[g.id]; g.skin = q ? { k: q[0], w: q[1] } : null; } netOthers(this, 'dressed', ents.indexOf(e), e.wear); },
     hello(ver, name, eq, phone, wear) {
         if (ver !== NET_VER) { this.ev('no', 'You have different versions of the game. Everybody needs the newest one.'); this.bad = true; note('Somebody with another version of the game tried to join. Everybody needs the newest file or page.'); return; } if (humans() >= MAXP) { this.ev('no', 'This match is full.'); this.bad = true; return; }
-        const used = [cleanName(me_.name), ...NET.links.map(L => L.pal)]; let n = cleanName(name), k = 2; while (used.includes(n)) n = cleanName(name).slice(0, 12) + ' ' + k++; this.pal = n; this.phone = !!phone; this.eq = {}; this.wear = cleanWear(wear); if (eq && typeof eq === 'object') for (const w in eq) if (WEAPONS[w] && Array.isArray(eq[w]) && SKINS[eq[w][0]] && SKINS[eq[w][0]].w === w) this.eq[w] = [eq[w][0], clamp(+eq[w][1] || 0, 0, 1)];
+        const used = [cleanName(me_.name), ...NET.links.map(L => L.pal)]; let n = cleanName(name), k = 2; while (used.includes(n)) n = cleanName(name).slice(0, 12) + ' ' + k++; this.pal = n; this.phone = !!phone; this.eq = cleanEq(eq); this.wear = cleanWear(wear);
         const T = [0, 1].map(q => (q ? 0 : 1) + NET.links.filter(L => L !== this && L.pal && L.team === q).length); this.team = NET.opts.mode === 'together' ? (T[0] < 5 ? 0 : 1) : T[1] < T[0] ? 1 : 0; NET.pal = NET.links.filter(L => L.pal).map(L => L.pal).join(', '); if (NET.state === 'wait' || NET.state === 'busy') { NET.state = 'lobby'; NET.note = ''; } this.in = true; NET.long = ''; Sound.play('pickup'); netLobby();
         if (NET.state === 'match' || NET.state === 'loading') this.ev('start', MAP.id === NET.opts.map || NET.state === 'match' ? MAP.id : NET.opts.map); refresh();
     },
@@ -110,6 +112,7 @@ const sq = i => i ^ NET.flip;   // the host counts his own team as 0; here your 
 const CLIENT_ON = {
     lobby(name, opts, who) { NET.pal = cleanName(name); if (NET.state !== 'match' && NET.state !== 'loading') NET.state = 'lobby'; if (opts && MAPS[opts.map]) NET.hostOpts = opts; NET.who = Array.isArray(who) ? who.slice(0, MAXP).map(q => [cleanName(q[0]), q[1] | 0, q[2] | 0]) : []; NET.note = ''; refresh(); if (view !== 'friend' && G.phase === 'menu' && !roll) { view = 'friend'; refresh(); } },
     soon(dm) { NET.soon = dm ? 'Getting you into the match.' : 'The match is already running. You join at the start of the next round.'; refresh(); },
+    dressed(i, wear) { const e = ents[i]; if (e && e !== me) e.wear = cleanWear(wear); },
     swap(i, name, look, wear, q) { let e = ents[i]; if (!e && i === ents.length) { e = mkEnt(cleanName(name), sq(q | 0), look | 0); ents.push(e); if (isFFA() && !G.sides[e.squad]) G.sides[e.squad] = e.squad % 2 ? other(G.sides[0]) : G.sides[0]; } if (!e || e === me) return; e.name = cleanName(name); e.look = look | 0; e.wear = cleanWear(wear); e.trk = null; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; log(`${tag(e)} joined`); },
     gone(i, name) { const e = ents[i]; if (!e || e === me) return; log(`<i>${e.name} left. A bot plays on</i>`); e.name = cleanName(name); e.wear = null; },
     zone(x, y, z) { if ([x, y, z].every(Number.isFinite)) zoneSet(x, y, z); },
@@ -140,8 +143,10 @@ const CLIENT_ON = {
 function netRoundTick(dt) { G.clock += dt; if (G.mode === 'zone' && G.phase === 'live') zoneTick(dt); G.t = Math.max(0, G.t - dt); const b = G.bomb; if (b && G.phase === 'live') { b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = clamp(b.t / RULES.bombTime, .1, 1); b.lit = .12; Sound.at('beep', b); } b.lit -= dt; } }
 
 // ================================================================ starting, stopping
-const cleanWear = w => { const o = {}; for (const k of ['T', 'CT']) if (w && AGENT[w[k]] && AGENT[w[k]].side === k) o[k] = w[k]; return o; };
-const rosterList = () => ents.map(e => [e === me ? cleanName(me_.name) : e.name, e.squad, e.look, e === me ? bag.wear : e.wear || 0, [e.kills, e.deaths, e.heads, e.assists | 0, e.lvl | 0]]);
+const cleanEq = eq => { const o = {}; if (eq && typeof eq === 'object') for (const w in eq) if (WEAPONS[w] && Array.isArray(eq[w]) && SKINS[eq[w][0]] && SKINS[eq[w][0]].w === w) o[w] = [eq[w][0], clamp(+eq[w][1] || 0, 0, 1)]; return o; };
+const myEq = () => { const eq = {}; for (const w in bag.eq) { const it = equipped(w); if (it) eq[w] = [it.k, it.w]; } return eq; };
+const cleanWear = w => { const o = {}; if (w && Array.isArray(w.g) && SKINS[w.g[0]] && SKINS[w.g[0]].w === 'glove') o.g = [w.g[0], clamp(+w.g[1] || 0, 0, 1)]; for (const k of ['T', 'CT']) if (w && AGENT[w[k]] && AGENT[w[k]].side === k) o[k] = w[k]; return o; };
+const rosterList = () => ents.map(e => [e === me ? cleanName(me_.name) : e.name, e.squad, e.look, e === me ? myWear() : e.wear || 0, [e.kills, e.deaths, e.heads, e.assists | 0, e.lvl | 0]]);
 function netRoster(only) { ents.forEach(e => { e.invKey = ''; if (!only) e.trk = null; }); NET.dropKey = null; const list = rosterList(); for (const L of only ? [only] : NET.links) if (L.ent && L.in) L.ev('roster', ents.indexOf(L.ent), list, RULES.winRounds, RULES.halfAfter, G.mode, G.dm ? G.dm.goal : 0, G.dm ? G.dm.time : 0, G.dm ? G.dm.len : 0); }
 const roundMsg = () => ['round', G.round, G.sides, ents.map(e => [r2(e.x), r2(e.z), r3(e.yaw), r2(e.y), e.sp || 0]), ents.findIndex(e => e.bomb), G.score[0], G.score[1]];
 function netRoundOut() { ents.forEach(e => { e.trk = null; e.want = null; }); netAll(...roundMsg()); }
@@ -173,7 +178,7 @@ let tickN = 0; ticker.onmessage = () => {
     if (!NET.on) return; tickN++; if (document.hidden && NET.state === 'match' && G.phase !== 'end') netSteps(performance.now()); if (!NET.on) return; if (NET.state === 'match' || tickN % 3 === 0) netSend(); const now = performance.now();
     if (NET.client) { if (NET.link && now - NET.link.last > (NET.state === 'loading' ? 30000 : 9000)) netLost(`Lost the connection to ${NET.pal || 'your friend'}`); } else for (const L of [...NET.links]) if (now - L.last > (L.ready || !L.pal ? 9000 : 30000)) netDrop(L);
 };
-function linkUp(send, host) { const L = new Link(send, (t, ...a) => { const f = (host ? HOST_ON : CLIENT_ON)[t]; if (f && !L.gone && !L.bad) f.apply(L, a); }, host ? takeState : takeHost); NET.on = true; NET.host = host; NET.client = !host; if (host) { NET.links.push(L); return L; } NET.link = L; NET.pal = ''; const eq = {}; for (const w in bag.eq) { const it = equipped(w); if (it) eq[w] = [it.k, it.w]; } L.ev('hello', NET_VER, cleanName(me_.name), eq, PHONE, bag.wear); return L; }
+function linkUp(send, host) { const L = new Link(send, (t, ...a) => { const f = (host ? HOST_ON : CLIENT_ON)[t]; if (f && !L.gone && !L.bad) f.apply(L, a); }, host ? takeState : takeHost); NET.on = true; NET.host = host; NET.client = !host; if (host) { NET.links.push(L); return L; } NET.link = L; NET.pal = ''; L.ev('hello', NET_VER, cleanName(me_.name), myEq(), PHONE, myWear()); return L; }
 
 // ================================================================ way 1: straight from browser to browser. A free public server only introduces the two
 const BROKER = () => window.SZ_BROKER || 'wss://0.peerjs.com/peerjs?key=peerjs', ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }], ID_ = c => 'strike-zone-v1-' + c.toLowerCase();

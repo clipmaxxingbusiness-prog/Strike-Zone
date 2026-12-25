@@ -114,7 +114,7 @@ class Prog {
     bones(v) { let l = this.u.bn; if (l === undefined) l = this.u.bn = gl.getUniformLocation(this.p, 'bn'); gl.uniformMatrix4fv(l, false, v); return this; }
     arr(n, v, k) { let l = this.u[n]; if (l === undefined) l = this.u[n] = gl.getUniformLocation(this.p, n); if (l) (k === 3 ? gl.uniform3fv : gl.uniform4fv).call(gl, l, v); return this; }
 }
-const UNIT = { texA: 0, texN: 1, shS: 2, shD: 3, gi0: 4, gi1: 5, lampT: 6, noiseT: 7, depthT: 8, noise3: 9, atlas: 10, srcT: 11, srcB: 12, bakeT: 13, skinT: 14, envT: 16, histT: 17, histZ: 18, aoT: 19, volT: 20, expT: 21, smokeT: 22 };
+const UNIT = { texA: 0, texN: 1, shS: 2, shD: 3, gi0: 4, gi1: 5, lampT: 6, noiseT: 7, depthT: 8, noise3: 9, atlas: 10, srcT: 11, srcB: 12, bakeT: 13, skinT: 14, envT: 16, histT: 17, histZ: 18, aoT: 19, volT: 20, expT: 21, smokeT: 22, scT: 17, scZ: 18 };
 const bindTex = (unit, target, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); };
 const emptyVao = gl.createVertexArray(), fullScreen = () => { gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
@@ -122,7 +122,7 @@ let SUN = norm([.46, .74, .50]), SUNC = [3.35, 2.68, 1.92];
 // the mood of a map: sky, haze and what colour light bounces off the ground
 let ENV = { skyLo: [.80, .80, .76], skyHi: [.20, .42, .82], haze: [.72, .71, .68], hazeSun: [1.05, .86, .62], fog: .0052, bounce: [.62, .50, .36], moss: 0, bakeLo: [1.02, .98, .90], bakeHi: [.42, .66, 1.15], ground: [.72, .66, .56] };
 // the programs from shade.js, built when they are first needed. fx = effects level
-const PROGS = {}, SRC = { world: [WORLDVS, WORLDFS], model: [MODELVS, MODELFS], body: [BODYVS, MODELFS], sky: [FULLVS, SKYFS], decal: [DECALVS, DECALFS], grass: [GRASSVS, GRASSFS], part: [PARTVS, PARTFS], smoke: [FULLVS, SMOKEFS], ao: [FULLVS, AOFS], vol: [FULLVS, VOLFS], blur2: [FULLVS, BLUR2FS], comp: [FULLVS, COMPFS], down: [FULLVS, DOWNFS], up: [FULLVS, UPFS], exp: [FULLVS, EXPFS], post: [FULLVS, POSTFS] };
+const PROGS = {}, SRC = { world: [WORLDVS, WORLDFS], model: [MODELVS, MODELFS], body: [BODYVS, MODELFS], sky: [FULLVS, SKYFS], decal: [DECALVS, DECALFS], grass: [GRASSVS, GRASSFS], water: [WATERVS, WATERFS], part: [PARTVS, PARTFS], smoke: [FULLVS, SMOKEFS], ao: [FULLVS, AOFS], vol: [FULLVS, VOLFS], blur2: [FULLVS, BLUR2FS], comp: [FULLVS, COMPFS], down: [FULLVS, DOWNFS], up: [FULLVS, UPFS], exp: [FULLVS, EXPFS], post: [FULLVS, POSTFS] };
 function prog(n, fx = 0) { const k = n + fx; let P = PROGS[k]; if (!P) { P = PROGS[k] = new Prog(SRC[n][0], `#define FX ${fx}\n` + SRC[n][1]); if (n === 'world') { gl.uniform1fv(gl.getUniformLocation(P.p, 'sc'), new Float32Array(LSCALE)); gl.uniform1fv(gl.getUniformLocation(P.p, 'dp'), new Float32Array(LDEEP)); } } return P; }
 const DEPTHW = new Prog(DEPTHVS, 'void main(){}');
 const DEPTHB = new Prog(BODYDS, 'void main(){}');
@@ -216,11 +216,24 @@ R.apply = () => {
 
 // ---------------------------------------------------------------- live reflections: a small picture of the surroundings in all six directions, one side renewed per frame
 const CUBE = { n: 128, side: [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]], i: 0, t: null, fresh: 0 };
-function cubeInit() { const n = CUBE.n; CUBE.t = gl.createTexture(); bindTex(16, gl.TEXTURE_CUBE_MAP, CUBE.t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(n) + 1, gl.RGBA16F, n, n); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR); CUBE.f = gl.createFramebuffer(); CUBE.z = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, CUBE.z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindFramebuffer(gl.FRAMEBUFFER, CUBE.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, CUBE.z); }
-function cubeSide(o, lit) {
-    const k = CUBE.i = (CUBE.i + 1) % 6, [f, u] = CUBE.side[k], B = { f, u, r: cross(f, u) }, vp = mul(persp(Math.PI / 2, 1, .1, 200), viewOf(o, B)); gl.bindFramebuffer(gl.FRAMEBUFFER, CUBE.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + k, CUBE.t, 0); gl.viewport(0, 0, CUBE.n, CUBE.n); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    lit(prog('world'), vp, o); R.world.cull(vp, o); R.world.drawSeen(); lit(prog('sky'), vp, o).set('cr', B.r).set('cu', u).set('cf', f); gl.depthMask(false); fullScreen(); gl.depthMask(true); if (k === 5 || CUBE.fresh < 6) { bindTex(16, gl.TEXTURE_CUBE_MAP, CUBE.t); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); } CUBE.fresh++;
+function cubeTex() { const n = CUBE.n, t = gl.createTexture(); bindTex(16, gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(n) + 1, HDR ? gl.RGBA16F : gl.RGBA8, n, n); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (CUBE.f) return t; CUBE.f = gl.createFramebuffer(); CUBE.z = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, CUBE.z); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); gl.bindFramebuffer(gl.FRAMEBUFFER, CUBE.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, CUBE.z); return t; }
+function cubeInit() { CUBE.t = cubeTex(); }
+// C: which cube. The big one follows you; every stretch of water also keeps one of its own, made once
+function cubeSide(o, lit, C = CUBE) {
+    const k = C.i = (C.i + 1) % 6, [f, u] = CUBE.side[k], B = { f, u, r: cross(f, u) }, vp = mul(persp(Math.PI / 2, 1, .1, 200), viewOf(o, B)); gl.bindFramebuffer(gl.FRAMEBUFFER, CUBE.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + k, C.t, 0); gl.viewport(0, 0, CUBE.n, CUBE.n); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    lit(prog('world'), vp, o); R.world.cull(vp, o); R.world.drawSeen(); lit(prog('sky'), vp, o).set('cr', B.r).set('cu', u).set('cf', f); gl.depthMask(false); fullScreen(); gl.depthMask(true); if (k === 5 || C.fresh < 6) { bindTex(16, gl.TEXTURE_CUBE_MAP, C.t); gl.generateMipmap(gl.TEXTURE_CUBE_MAP); } C.fresh++;
 }
+// ---------------------------------------------------------------- water: its triangles are taken out of the map and drawn on their own, last of all
+R.water = []; R.rings = []; R.fall = null;
+// takes the water out of a map that has just been built. Pieces that belong together stay together
+function liftWater(g, falls) {
+    for (const w of R.water) { w.mesh.free(); if (w.C.t) gl.deleteTexture(w.C.t); } R.water = []; R.rings.length = 0; const f = g.f; let to = 0; const L = [];
+    for (let i = 0; i < g.len; i += 30) { if (f[i + 9] === 21 && f[i + 4] > .5) { const c = [0, 1, 2].map(a => (f[i + a] + f[i + 10 + a] + f[i + 20 + a]) / 3); let q = L.find(q => Math.abs(q.y - c[1]) < .02 && Math.hypot(q.c[0] - c[0], q.c[2] - c[2]) < 9); if (!q) L.push(q = { y: c[1], c, d: [], n: 0 }); for (let k = 0; k < 30; k++) q.d.push(k % 10 === 9 ? 0 : f[i + k]); q.n++; q.c = q.c.map((v, a) => v + (c[a] - v) / q.n); } else { if (to !== i) f.copyWithin(to, i, i + 30); to += 30; } } g.len = to;
+    if (falls && falls.d.length) L.push({ c: [falls.d[0], 1.2, falls.d[2]], d: falls.d, fall: true });
+    for (const q of L) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < q.d.length; i += 10) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], q.d[i + a]); hi[a] = Math.max(hi[a], q.d[i + a]); } R.water.push({ mesh: new Mesh({ d: q.d }), lo, hi, at: [clamp((lo[0] + hi[0]) / 2, -44, 44), Math.max(.9, hi[1] + .8), clamp((lo[2] + hi[2]) / 2, -40, 40)], C: { t: null, i: -1, fresh: 0 }, fall: !!q.fall }); }
+}
+const inView = (b, vp) => { for (let p = 0; p < 5; p++) { const s = p % 2 ? -1 : 1, r = p < 4 ? p >> 1 : 2, A = [0, 1, 2, 3].map(c => vp[c * 4 + 3] + s * vp[c * 4 + r]); if (A[0] * (A[0] > 0 ? b.hi[0] : b.lo[0]) + A[1] * (A[1] > 0 ? b.hi[1] : b.lo[1]) + A[2] * (A[2] > 0 ? b.hi[2] : b.lo[2]) + A[3] < 0) return false; } return true; };
+const rg_ = new Float32Array(32);
 // ---------------------------------------------------------------- grass: sorted into squares, so only what is near gets drawn
 R.setGrass = L => {
     if (R.grass) { R.grass.tiles.forEach(t => gl.deleteVertexArray(t.vao)); gl.deleteBuffer(R.grass.b); } R.grass = null; if (!L || !L.length) return; const M = new Map(); for (const g of L) { const k = Math.floor(g[0] / 7) + ',' + Math.floor(g[2] / 7); let b = M.get(k); if (!b) M.set(k, b = []); b.push(g); }
@@ -263,6 +276,17 @@ R.frame = (cam, now) => {
         if (beams) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.fva); prog('vol', fx).use().set('zp', zp).set('cr', cr).set('cu', cu).set('cf', f).set('eye', cam.o).set('sunD', SUN).set('sunC', SUNC).set('mS', R.mS).set('now', now % 1000).set('dens', dens); fullScreen(); blur(0, T.voa, T.fva, T.vob, T.fvb, 1); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, W, H); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); bindTex(19, gl.TEXTURE_2D, T.aoa); bindTex(20, gl.TEXTURE_2D, beams ? T.voa : T.aoa); bindTex(11, gl.TEXTURE_2D, T.c); prog('comp').use().set('k', [.95, beams ? 1 : 0]); fullScreen(); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
     }
+    // water
+    if (!R.studio && R.water.length) {
+        const wet_ = R.water.filter(w => inView(w, vp) && near2(w, cam.o) < 9000);
+        if (R.gi.done >= BAKE_DIRS) for (const w of wet_) if (w.C.fresh < 6) { if (!w.C.t) w.C.t = cubeTex(); do cubeSide(w.at, lit, w.C); while (R.fastBake && w.C.fresh < 6); if (!R.fastBake) break; }
+        const ready = wet_.filter(w => w.C.t); if (ready.length) {
+            const under = fx > 0 || !PHONE; if (!fx && under) resolve(T.f, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, W, H); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE); bindTex(17, gl.TEXTURE_2D, T.c); bindTex(18, gl.TEXTURE_2D, T.z);
+            R.rings = R.rings.filter(q => now - q.t < 2.6 && now >= q.t); rg_.fill(0); R.rings.slice(-8).forEach((q, i) => rg_.set([q.x, q.z, now - q.t, q.a], i * 4)); const F = R.fall || [0, 0, 0, 0, 0];
+            lit(prog('water', fx)).set('pvp', vp).set('histOn', 1).set('zp', zp).set('wr', r).set('wu', u).set('ref', under ? 1 : 0).arr('RP', rg_, 4).set('FA', F.slice(0, 4)).set('FB', [F[4], 0, 0, 0]);
+            for (const w of ready.sort((p, q) => q.fall - p.fall || near2(q, cam.o) - near2(p, cam.o))) { gl.depthMask(w.fall); bindTex(16, gl.TEXTURE_CUBE_MAP, w.C.t); w.mesh.draw(); } gl.depthMask(true); gl.disable(gl.BLEND); if (CUBE.t) bindTex(16, gl.TEXTURE_CUBE_MAP, CUBE.t);
+        }
+    }
     // smoke, fire, sparks
     if (smoky) {
         if (!fx) resolve(T.f, gl.DEPTH_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -279,7 +303,7 @@ R.frame = (cam, now) => {
 };
 const WHITE = [1, 1, 1, 0], NOSKIN = [0, 0, 0, 0]; 
 // k: a painted skin {tex, box, metal, rough, acc, pearl, wear, flip}, or nothing for the plain gun
-function wearSkin(P, k) { if (!k) { P.set('skP', NOSKIN); return; } bindTex(14, gl.TEXTURE_2D, k.tex); const b = k.box; P.set('skB', [b.z0, b.y0, 1 / (b.z1 - b.z0), 1 / (b.y1 - b.y0)]).set('skP', [1, k.wear, k.metal, k.rough]).set('skA', [...k.acc, k.pearl]).set('skF', k.flip ? 1 : 0); }
+function wearSkin(P, k) { if (!k) { P.set('skP', NOSKIN); return; } bindTex(14, gl.TEXTURE_2D, k.tex); const b = k.box; P.set('skB', [b.z0, b.y0, 1 / (b.z1 - b.z0), 1 / (b.y1 - b.y0)]).set('skP', [1, k.wear, k.metal, k.rough]).set('skA', [...k.acc, k.pearl]).set('skF', k.map || (k.flip ? 1 : 0)).set('coat', k.coat || 0); }
 const push = (mesh, M, tint) => R.queue.push({ mesh, M, tint });
 
 // small pictures of the guns for the buy menu, the kill feed and the armory list

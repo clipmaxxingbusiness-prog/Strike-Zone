@@ -196,6 +196,7 @@ function dust(p, n, c, k, v, s = .35) { for (; k--;) fx.push({ x: p[0], y: p[1],
 // the mark of a bullet or knife. Anything but the ground is looked up on the real surface first
 function impact(p, n, s, melee, d) { if (s && d && s.kind !== 'glass' && !s.mover) surfaceAt(p, n, d, (P, N, k) => { if (P) mark(P, N, s, melee, k); }); else mark(p, n, s, melee); }
 function mark(p, n, s, melee, k = 1) {
+    if (MAP.flow && n[1] > .8 && p[1] < .2 && wading({ x: p[0], y: 0, z: p[2] })) { plop(p[0], p[2]); return; }
     const kind = s ? s.kind : 'sand', q = add(p, n, .02); if (kind !== 'leaf' && !(s && s.mover)) addDecal(kind === 'metal' ? ATLAS.metalHole : ATLAS.hole, p, n, (melee ? .10 : .13) * k, melee ? .02 : .13 * k, rnd(6), .95); dust(q, n, { stone: [.62, .55, .44], sand: [.66, .56, .40], wood: [.46, .33, .20], metal: [.4, .4, .42], glass: [.75, .85, .9], leaf: [.25, .34, .14] }[kind], kind === 'metal' ? 1 : 3, 1.7, .32);
     if (kind === 'metal' || Math.random() < .25) for (let i = 0; i < 4; i++) fx.push({ x: q[0], y: q[1], z: q[2], vx: n[0] * 3 + rnd(-2, 2), vy: n[1] * 3 + rnd(0, 2.5), vz: n[2] * 3 + rnd(-2, 2), s0: .035, s1: .01, c: [6, 3.6, 1.4], a: -1, life: rnd(.1, .3), t: .3, g: 9, ty: 2, sd: 0 }); if (Math.random() < .3) Sound.at('hitwall', { x: p[0], z: p[2] });
 }
@@ -203,7 +204,7 @@ function blood(p, d, t) { if (!cfg.blood) { dust(p, d.map(v => -v), [.5, .5, .52
 function tracer(a, b) { const L = len(sub(b, a)); if (L > 3 && Math.random() < .75) fx.push({ line: [a, norm(sub(b, a)), L], life: L / 170, t: L / 170, x: 0 }); }
 function spark(a, b) { let p = a; for (let i = 1; i <= 6; i++) { const q = add(a, sub(b, a), i / 6).map(v => v + rnd(-.08, .08)); fx.push({ bolt: [p, sub(q, p)], life: .1, t: .1 }); p = q; } }
 function shell(e, B) { const o = add(add([e.x, e.y + eyeOf(e), e.z], B.r, .16), B.f, .42); return { p: add(o, B.u, -.12), v: add(add(B.r.map(v => v * rnd(1.4, 2.4)), [0, 1, 0], rnd(1.2, 2.2)), B.f, rnd(-.4, .3)), a: rnd(6), t: 2.2, big: WEAPONS[held(e).id].pellets ? 1 : 0 }; }
-function explosionFx(p, k) { if (k > 1) smokeBlast(p[0], p[1], p[2], 7);
+function explosionFx(p, k) { if (MAP.flow && p[1] < 1 && wading({ x: p[0], y: 0, z: p[2] })) { plop(p[0], p[2], 3); ripple(p[0] + .3, p[2], 2); } if (k > 1) smokeBlast(p[0], p[1], p[2], 7);
     lightsFx.push({ p: add(p, [0, 1, 0], .8), c: [46 * k + 14, 26 * k + 8, 10 * k + 3], r: 12 + 22 * k, t: .35, life: .35 }); fx.push(glow(p, 5 * k + 1, [10, 7, 4], .10));
     for (let i = 0; i < 26 + 50 * k; i++) { const d = norm([rnd(-1, 1), rnd(-.1, 1.1), rnd(-1, 1)]), v = rnd(2, 15) * (.5 + k * .6); fx.push({ x: p[0], y: p[1] + .2, z: p[2], vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, s0: .4 * (k + .4), s1: rnd(1.0, 2.4) * (k + .35), c: [2.1, 1.25, .62], a: -.7, life: rnd(.18, .55) * (.7 + k * .6), t: .6, g: -1, drag: 4.5, ty: 1, sd: Math.random() }); }
     for (let i = 0; i < 20 + 36 * k; i++) { const d = norm([rnd(-1, 1), rnd(0, 1.2), rnd(-1, 1)]), v = rnd(1, 9) * (.5 + k * .6), g = rnd(.10, .26); fx.push({ x: p[0], y: p[1] + .2, z: p[2], vx: d[0] * v, vy: d[1] * v * .8, vz: d[2] * v, s0: .5 * (k + .4), s1: rnd(1.6, 3.6) * (k + .35), c: [g, g * .92, g * .82], a: .62, life: rnd(.9, 2.6), t: 2.6, g: -.4, drag: 2.6, ty: 0, sd: Math.random(), rot: rnd(6) }); }
@@ -222,10 +223,10 @@ const other = s => s === 'T' ? 'CT' : 'T';
 function freshKit(e) { e.guns = { primary: null, pistol: dressGun(e, newGun(side(e) === 'T' ? 'glock' : 'usp')), knife: dressGun(e, newGun('knife')), zeus: null }; e.armor = 0; e.helmet = false; e.kit = false; e.nades = []; e.nade = null; }
 const teamSize = (map, mode) => MAPS[map].small ? (RESPAWN[mode] ? 4 : 3) : RULES.teamSize;
 // `net`: {squad, name, link, bots} when a friend plays along
-function startMatch(mySide, diff, length = 'normal', net = null, mode = 'bomb') {
+function startMatch(mySide, diff, length = 'normal', net = null, mode = 'bomb') {  wantPics();
     G.mode = mode; G.zone = null; G.dm = RESPAWN[mode] ? modeRules(mode, length, net && !net.bots) : null;
     G.diff = DIFFICULTY[diff]; G.sides = [mySide, other(mySide)]; G.score = [0, 0]; G.streak = [0, 0]; G.round = 0; RULES.winRounds = MATCHES[length].win; RULES.halfAfter = MATCHES[length].half;
-    const names = [...NAMES]; ents = [me]; const TS = teamSize(MAP.id, mode); for (let i = 1; i < TS * 2; i++) ents.push(mkEnt(names[i - 1], i < TS ? 0 : 1, i % 5)); bots = ents.slice(1);
+    const names = [...NAMES]; ents = [me]; const TS = teamSize(MAP.id, mode); for (let i = 1; i < TS * 2; i++) ents.push(mkEnt(names[i - 1], i < TS ? 0 : 1, i % 5)); bots = ents.slice(1); if (!PHONE) for (const b of bots) if (Math.random() < .25) { const g = pick(Object.values(SKINS).filter(s => s.w === 'glove')); b.wear = { g: [g.id, +rnd(0, .5).toFixed(3)] }; }
 if (net) { const sq = [[me], []], it = [...NAMES]; for (const L of net.links) { const p = mkEnt(L.pal, L.team, 3); p.net = L; p.eq = L.eq; p.wear = L.wear; L.ent = p; sq[L.team].push(p); } const N = net.bots ? Math.max(TS, sq[0].length, sq[1].length) : 0; for (const q of [0, 1]) while (sq[q].length < N) sq[q].push(mkEnt(it.shift() || 'Bot', q, sq[q].length % 5)); ents = [...sq[0], ...sq[1]]; bots = ents.filter(e => e !== me && !e.net); }
     if (isFFA()) { ents = [me, ...ents.filter(e => e !== me && e.net), ...bots]; ents.forEach((e, i) => { e.squad = i; }); G.sides = ents.map((e, i) => i % 2 ? other(mySide) : mySide); }
     earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; startRound();
@@ -384,7 +385,7 @@ const LED = { on: new Mesh(new Geo().mat([1, .10, .08], 7).ball(0, 0, 0, .016, .
 function drawBody(e) {
     const id = heldId(e), W = WEAPONS[id], g = held(e), tint = e.hitFlash > 0 && !e.dead ? [1, 1, 1, .35] : null; animate(e);
     if (e.dead) { if (!e.rag) e.rag = makeRagdoll(e); drawRagdoll(R.queue, e.rag, side(e), lookFor(e)); return; }
-    drawPerson(R.queue, { team: side(e), look: lookFor(e), x: e.x, y: e.y - (e.lift || 0), z: e.z, yaw: e.yaw + e.punchY, pitch: e.pitch + e.punchP, an: e.an, gun: id, skin: g ? skinFor(g) : null, work: e.work && e.work.kind, reload: e.reload > 0 && W && W.reload ? clamp(1 - e.reload / W.reload, .01, 1) : 0, throwing: e.thr > 0 || e.pin, muzzle: Math.max(0, e.muzzle), tint });
+    drawPerson(R.queue, { team: side(e), look: lookFor(e), x: e.x, y: e.y - (e.lift || 0), z: e.z, yaw: e.yaw + e.punchY, pitch: e.pitch + e.punchP, an: e.an, gun: id, skin: g ? skinFor(g) : null, glove: gloveLook(gloveOf(e)), work: e.work && e.work.kind, reload: e.reload > 0 && W && W.reload ? clamp(1 - e.reload / W.reload, .01, 1) : 0, throwing: e.thr > 0 || e.pin, muzzle: Math.max(0, e.muzzle), tint });
     if (e.muzzle > 0 && W && !W.quiet && !W.melee) { const m = muzzleOf(e, basis(e.yaw, e.pitch)); R.parts.push([...m, .20, 1.5, 1.0, .45, -1, rnd(6), 0, 0, 2], [...m, .16, 3.0, 2.2, 1.2, -1, rnd(6), 0, 0, 1 + rnd(.9)]); R.lights.push({ p: m, c: [9, 6.4, 3], r: 7 }); }
 }
 function drawScene() {
@@ -401,6 +402,6 @@ function drawScene() {
         const k = clamp(1 - p.life / p.t, 0, 1), s = lerp(p.s0, p.s1, Math.sqrt(k)), a = p.ty === 2 ? p.a * Math.min(1, p.life / p.t * 2) : p.a * Math.min(1, p.life / p.t * 1.8); R.parts.push([p.x, p.y, p.z, s, ...p.c, a, p.ty === 1 ? 0 : (p.rot || 0) + k * .6, 0, 0, p.ty + Math.min(.99, p.sd)]);
     }
     if (eye === me && me.pin && me.slot === 'nade' && cfg.nadePath && G.mode !== 'comp') nadePath();
-    if (eye && !eye.dead && !scoped()) drawHands(eye);
+    if (demo && paused) drawHands(demo.e); else if (eye && !eye.dead && !scoped()) drawHands(eye);
 }
 function led(x, y, z, B, k) { R.queue.push({ mesh: LED[k], M: matB(B, add(add(add([x, y, z], B.u, .092), B.r, .13), B.f, .06)) }); }

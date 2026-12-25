@@ -16,14 +16,28 @@ function oneFrame(now) {
     const real = (now - t0) / 1000, dt = Math.min(.05, real); t0 = now; fpsN++; fpsT += real; if (fpsT > .5) { if (cfg.fps) $('fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = fpsT = 0; }
     if (PHONE) touchShow(); Sound.tick();
     if (G.phase === 'menu') { time += dt; menuScene(dt); R.white = 0; }
-    else { if (NET.on) { if (PHONE && !paused) touchFrame(dt); netSteps(now); } else if (!paused) { const fast = me.dead && !isDM() && me.deadT > .8 && act.jump && G.phase === 'live' ? 4 : 1; if (PHONE) touchFrame(dt); for (let i = 0; i < fast; i++) update(dt); } if (G.phase === 'freeze') warmSkins(); aimCamera(dt); drawScene(); const b = me.dead ? (spec ? 0 : me.blind) : me.blind; R.white = clamp(b / 1.1, 0, 1) ** 1.6; if (cfg.darkFlash) { const d = $('dark'); d.style.opacity = R.white; R.white = 0; } else if ($('dark').style.opacity !== '0') $('dark').style.opacity = '0'; R.studio = false; }
+    else { if (NET.on) { if (PHONE && !paused) touchFrame(dt); netSteps(now); } else if (!paused) { const fast = me.dead && !isDM() && me.deadT > .8 && act.jump && G.phase === 'live' ? 4 : 1; if (PHONE) touchFrame(dt); for (let i = 0; i < fast; i++) update(dt); } if (G.phase === 'freeze') warmSkins(); aimCamera(dt); if (demo && paused) { if (!NET.on) time += dt; demoTick(dt); } else if (demo) demo = null; if (paused && view === 'pstuff') workPics(8); else paintNeeded(); drawScene(); const b = me.dead ? (spec ? 0 : me.blind) : me.blind; R.white = clamp(b / 1.1, 0, 1) ** 1.6; if (cfg.darkFlash) { const d = $('dark'); d.style.opacity = R.white; R.white = 0; } else if ($('dark').style.opacity !== '0') $('dark').style.opacity = '0'; R.studio = false; }
     R.frame({ o: [cam.x, cam.y, cam.z], B: basis(cam.yaw, cam.pitch), fov: cam.fov }, time); if (G.phase !== 'menu' && G.phase !== 'end') drawHud(); autoQuality(real);
 }
 // "Auto" quality: if the game stays under about 45 FPS for a while, go one step down
 const Capped = { from: null, fps: 0, stop: false, bad: false };
-function autoQuality(real) { if (cfg.quality !== 'auto' || document.hidden || real > .5 || R.gi.done < BAKE_DIRS || autoLevel === (PHONE ? 'mini' : 'low') || Capped.stop) { slowN = slowT = 0; return; } slowN++; slowT += real; if (slowT > 3) { const f = slowN / slowT; if (PHONE && Capped.from) { if (f < Capped.fps * 1.12) { autoLevel = Capped.from; Capped.stop = true; Capped.from = null; store.set(AUTOKEY, { q: autoLevel }); applySettings(); slowN = slowT = 0; return; } Capped.from = null; }   // lower quality didn't help: the phone itself limits the speed (battery saver), so go back
-        if (PHONE && f < 42 && !Capped.bad) { Capped.bad = true; slowN = slowT = 0; return; } Capped.bad = false;   // one slow moment is not enough, wait for a second one
-        if (f < (PHONE ? 42 : autoLevel === 'ultra' ? 58 : 45)) { if (PHONE) { Capped.from = autoLevel; Capped.fps = f; } autoLevel = autoLevel === 'ultra' ? 'high' : autoLevel === 'high' ? 'medium' : autoLevel === 'medium' ? 'low' : 'mini'; store.set(AUTOKEY, { q: autoLevel }); applySettings(); drawSettings(); } slowN = slowT = 0; } }
+const LEVELS = ['low', 'medium', 'high', 'ultra'], AutoPC = { calm: 0, tried: {}, from: null, fps: 0, up: null };
+function setAuto(q) { autoLevel = q; store.set(AUTOKEY, { q }); applySettings(); drawSettings(); slowN = slowT = 0; AutoPC.calm = 0; }
+function autoQuality(real) {
+    if (!PHONE) return autoPC(real); if (cfg.quality !== 'auto' || document.hidden || real > .5 || R.gi.done < BAKE_DIRS || autoLevel === 'mini' || Capped.stop) { slowN = slowT = 0; return; } slowN++; slowT += real; if (slowT <= 3) return; const f = slowN / slowT;
+    if (Capped.from) { if (f < Capped.fps * 1.12) { autoLevel = Capped.from; Capped.stop = true; Capped.from = null; store.set(AUTOKEY, { q: autoLevel }); applySettings(); slowN = slowT = 0; return; } Capped.from = null; }   // lower quality didn't help: the phone itself limits the speed (battery saver), so go back
+    if (f < 42 && !Capped.bad) { Capped.bad = true; slowN = slowT = 0; return; } Capped.bad = false;   // one slow moment is not enough, wait for a second one
+    if (f < 42) { Capped.from = autoLevel; Capped.fps = f; autoLevel = { ultra: 'high', high: 'medium', medium: 'low' }[autoLevel] || 'mini'; store.set(AUTOKEY, { q: autoLevel }); applySettings(); drawSettings(); } slowN = slowT = 0;
+}
+// computers: down after two slow stretches in a row while you are really playing, back again if that didn't help (then something else was slow), and up again when there is room
+function autoPC(real) {
+    if (cfg.quality !== 'auto' || document.hidden || !document.hasFocus() || real > .25 || R.gi.done < BAKE_DIRS || G.phase === 'menu' || G.phase === 'end' || paused) { slowN = slowT = 0; return; } slowN++; slowT += real; if (slowT <= 4) return;
+    const f = slowN / slowT, i = Math.max(0, LEVELS.indexOf(autoLevel)), A = AutoPC, cap = cfg.fpsCap ? cfg.fpsCap * .92 : 999; slowN = slowT = 0;
+    if (A.up) { const u = A.up; A.up = null; if (f < Math.min(cap, 52)) { A.tried[autoLevel] = 1; setAuto(u); } return; }
+    if (A.from) { const w = A.from; A.from = null; if (f < A.fps * 1.12) { A.tried = { stay: 1 }; setAuto(w); return; } }
+    const slow = f < Math.min(cap, autoLevel === 'ultra' ? 52 : 45); if (slow && !A.tried.stay && i > 0) { A.calm = 0; if (!A.bad) { A.bad = true; return; } A.bad = false; A.from = autoLevel; A.fps = f; setAuto(LEVELS[i - 1]); return; } A.bad = false;
+    if (!slow && f > Math.min(cap, 57) && i < 3 && !A.tried[LEVELS[i + 1]]) { if (++A.calm >= 3) { A.up = autoLevel; setAuto(LEVELS[i + 1]); } } else A.calm = 0;
+}
 
 // ================================================================ input. `act` holds what you are doing, whatever keys you picked
 const isDown = {};
@@ -41,7 +55,7 @@ function zoomStep() { const W = heldW(me); if (me.dead || !W || !W.scope || me.r
 function cycleNade() { const k = Object.keys(NADES).filter(n => me.nades.includes(n)); if (!k.length) return; switchTo(me, 'nade', me.slot === 'nade' ? k[(k.indexOf(me.nade) + 1) % k.length] : me.nade && k.includes(me.nade) ? me.nade : k[0]); }
 addEventListener('keydown', e => {
     if (waiting) { e.preventDefault(); takeBind(e.code); return; } if (e.code === 'Escape' && !e.repeat && !paused && G.phase !== 'menu') { e.preventDefault(); Keys.at = -9e9; if (buyOpen) closeBuy(); else if (locked) document.exitPointerLock(); return; }
-    if (paused || G.phase === 'menu') { if (e.code === 'Escape' && !e.repeat && document.fullscreenElement && view !== 'psettings') document.exitFullscreen(); if (e.code === 'Escape' && G.phase !== 'menu' && G.phase !== 'end' && (view === 'psettings' || view === 'pkeys')) { view = 'home'; showMenu('pause'); } return; }
+    if (paused || G.phase === 'menu') { if (e.code === 'Escape' && !e.repeat && document.fullscreenElement && view !== 'psettings') document.exitFullscreen(); if (e.code === 'Escape' && G.phase !== 'menu' && G.phase !== 'end' && (view === 'psettings' || view === 'pkeys' || view === 'pstuff')) { view = 'home'; showMenu('pause'); } return; }
     if (e.ctrlKey || Object.values(binds).includes(e.code) || ['Space', 'Tab', 'Slash', 'Quote'].includes(e.code)) e.preventDefault(); if (e.repeat || isDown[e.code]) return; isDown[e.code] = true; press(e.code);
 });
 addEventListener('keyup', e => { isDown[e.code] = false; release(e.code); });

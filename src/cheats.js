@@ -1,13 +1,15 @@
 // STRIKE ZONE — a small console for play money and skins. Opens with the key under Esc, or with five quick clicks on your coins. It never touches the match itself.
 'use strict';
-const WEARIN = { fn: [0, .069], mw: [.071, .149], ft: [.151, .379], ww: [.381, .449], bs: [.46, .95] }, NICKS = { butterfly: 'flutter', karambit: 'claw', m9: 'bayonet', shadow: 'dagger', navaja: 'pocket', nomad: 'drifter' };
+const WEARIN = { fn: [0, .069], mw: [.071, .149], ft: [.151, .379], ww: [.381, .449], bs: [.46, .95] }, NICKS = { butterfly: 'flutter', karambit: 'claw', m9: 'bayonet', shadow: 'dagger', navaja: 'pocket', nomad: 'drifter', switchblade: 'slide', axe: 'hatchet', sword: 'cutlass', brass: 'trench' };
 const plainText = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(), tight = s => plainText(s).replace(/ /g, '');
 const CHEATS = {
-    help: { say: 'all commands', run: () => ['coins 10000   adds coins', 'knives   lists every knife', 'knife   gives a random knife', 'knife flutter monarch   gives that one', 'skin ak47   lists the skins of a gun', 'skin ak47 dust road   gives that one', 'cases 5   five of every case', 'agents   unlocks all agents', 'Add fn, mw, ft, ww or bs for the wear, and st for a kill counter.'] },
+    help: { say: 'all commands', run: () => ['coins 10000   adds coins', 'knives   lists every knife', 'knife   gives a random knife', 'knife flutter monarch   gives that one', 'gloves   lists every pair', 'glove racer oni   gives that one', 'skin ak47   lists the skins of a gun', 'skin ak47 dust road   gives that one', 'cases 5   five of every case', 'agents   unlocks all agents', 'Add fn, mw, ft, ww or bs for the wear, and st for a kill counter.'] },
     coins: { run: w => { const n = Math.floor(+String(w[0] || 10000).replace(/[,._]/g, '')); if (!(n > 0)) return ['Type a number, like: coins 10000']; bag.coins = Math.min(9999999, bag.coins + n); return [`You have ${bag.coins.toLocaleString('en-US')} coins now`]; } },
     cases: { run: w => { const n = clamp(Math.floor(+w[0] || 5), 1, 100); for (const b in CASES) bag.cases[b] = (bag.cases[b] || 0) + n; return [`${n} of every case added`]; } },
     agents: { run: () => { bag.agents = AGENTS.map(a => a.id); return ['All agents are yours. Pick one in the menu under Agents.']; } },
     knives: { run: () => ofGun('knife').map(s => s.name) },
+    gloves: { run: () => ofGun('glove').map(s => s.name) },
+    glove: { run: w => giveSkin(ofGun('glove'), w, true) },
     knife: { run: w => giveSkin(ofGun('knife'), w, true) },
     skin: { run: w => { const id = Object.keys(WEAPONS).find(k => w[0] && (tight(k) === tight(w[0]) || tight(WEAPONS[k].name) === tight(w[0]))) || Object.keys(WEAPONS).find(k => w[1] && tight(WEAPONS[k].name) === tight(w[0] + w[1])), two = id && tight(id) !== tight(w[0]) && tight(WEAPONS[id].name) !== tight(w[0]); if (!id || !ofGun(id).length) return ['Name a gun first, like: skin ak47']; const rest = w.slice(two ? 2 : 1); return rest.length ? giveSkin(ofGun(id), rest) : ofGun(id).map(s => `${s.name} (${RARITY[s.r].name})`); } },
 };
