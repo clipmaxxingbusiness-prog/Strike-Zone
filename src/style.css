@@ -189,3 +189,4 @@ table.sb{border-collapse:collapse;font-size:16px;width:600px}.sb th{font-weight:
 #menu.demo{background:none;align-items:flex-end;justify-content:center;pointer-events:none}.demobar{pointer-events:auto;display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:12px;border-left:5px solid var(--r);padding:14px 20px;margin-bottom:calc(4*var(--vh) + var(--sb,0px))}.demobar b{display:block;font-size:19px}.demobar span{color:var(--dim);font-size:14px}.demobar div{margin-right:16px}#menu .demobar .go{width:auto;margin:0;font-size:17px;padding:10px 20px}
 .pzr .pstuff{flex:1 1 auto;max-height:calc(62*var(--vh))}.pzr h2{margin-top:0}#menu .pzr .bar2>button{padding:5px 14px;font-size:14px}.low .pzr .pstuff{max-height:none;overflow:visible}
 .low #menu .wears button{padding:0;min-width:0;font-size:12.500px}.low #menu .market+.info .dim{display:none}
+#menu .acts .b100{min-width:11.6em}.low #menu .acts .b100{padding-left:6px;padding-right:6px}
