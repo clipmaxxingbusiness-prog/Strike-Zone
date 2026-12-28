@@ -146,7 +146,7 @@ function lampGrid() {
 const MAPS = {
     sahil: {
         ground: { edge: 5, stones: .55, weeds: .10, leaves: .12, loose: 1.6, paper: 1, dry: .8, stoneT: [1.25, 1.12, .92], stoneL: LAYER.stone },
-        name: 'Sahil', about: 'Desert town: a winding dry riverbed leads to A, tunnels lead to B', wall: 'town', seed: 7, edge: .93,
+        name: 'Sahil', about: 'Desert town: a winding dry riverbed leads to A, tunnels lead to B', wall: 'town', seed: 7, edge: .89,
         sites: [{ id: 'A', x: 35, z: -25, w: 13, d: 11, y: .9 }, { id: 'B', x: -35, z: -25, w: 13, d: 12, y: 0, mark: 4.4 }],
         spawn: { T: { x: 0, z: 37, yaw: 0 }, CT: { x: 0, z: -37.5, yaw: Math.PI } }, buy: { T: [-16, 29.5, 16, 43], CT: [-14, -43, 14, -31.5] },
         places: [['T spawn', -14, 30, 14, 42], ['CT spawn', -12, -42, 12, -32], ['A site', 24, -34, 44, -12], ['B site', -44, -34, -24, -14], ['Wadi', 34, -12, 46, 26], ['Palm road', 14, 26, 46, 40], ['Short', 6, -14, 27, 7], ['Mid', -6, -32, 6, 26], ['Market', 6, 12, 34, 20], ['Tunnels', -42, -14, -32, 14], ['Arcade', -26, -14, -6, 5], ['Yard', -46, 14, -36, 40], ['Underpass', -36, 15, -6, 22]],

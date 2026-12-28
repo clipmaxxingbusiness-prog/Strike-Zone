@@ -23,7 +23,7 @@ const farHills = (l, t, n, d0, d1, h0, h1, y = -8) => { wm(l, t); for (let k = 0
 const GABLE = [{ l: LAYER.brick, t: [1.05, .78, .66] }, { l: LAYER.brick, t: [.86, .66, .58] }, { l: LAYER.white, t: [.96, .95, .90] }, { l: LAYER.brick, t: [1.10, .92, .74] }, { l: LAYER.brick, t: [.72, .62, .58] }, { l: LAYER.ochre, t: [.90, .88, .72] }];
 MAPS.brugg = {
     ground: { edge: 4, stones: .30, weeds: .34, leaves: .36, loose: 1.6, dry: .2, leafT: [[1.3, .80, .24], [1.2, .52, .2], [1.0, .86, .34]] },
-    name: 'Brugg', about: 'Canal town: two bridges and a water mill are the only ways across', wall: 'town', seed: 113, edge: 1.1,
+    name: 'Brugg', about: 'Canal town: two bridges and a water mill are the only ways across', wall: 'town', seed: 113, edge: .94,
     sites: [{ id: 'A', x: 32, z: -23, w: 14, d: 12, y: 0 }, { id: 'B', x: -33, z: -22, w: 13, d: 12, y: 0 }],
     spawn: { T: { x: 0, z: 37, yaw: 0 }, CT: { x: 0, z: -37.5, yaw: Math.PI } }, buy: { T: [-14, 29.5, 16, 43], CT: [-15, -43, 15, -31.5] },
     places: [['T spawn', -12, 30, 14, 42], ['CT spawn', -14, -42, 14, -32], ['A site', 22, -32, 42, -14], ['B site', -42, -30, -24, -14], ['Mill', -8.4, -4.4, 8.4, 2.4], ['West bridge', -36, -4, -30, 2], ['East bridge', 28, -4, 34, 2], ['South bank', -46, 2, 46, 8], ['North bank', -46, -10, 46, -4], ['Brewery', 4, 16, 28, 20], ['Bakery', -28, 16, -4, 20], ['Main street', -4, 8, 4, 30], ['West street', -36, 8, -12, 38], ['East street', 14, 8, 36, 38], ['CT middle', -4, -32, 4, -10]],
@@ -80,7 +80,7 @@ const redRoof = (x0, z0, x1, z1, H, st) => { const cx = (x0 + x1) / 2, cz = (z0 
 function cactus(x, z, h = 2.6) { box(x, z, .5, .5, h, 0, { kind: 'wood', pen: 1.4 }); wm(LAYER.leaf, [.34, .46, .28]).loft([[0, .20, .20, x, z], [h * .5, .24, .24, x, z], [h * .92, .21, .21, x, z], [h, .08, .08, x, z]], 12); for (const [s, y] of [[1, h * .42], [-1, h * .56]]) { W.cyl([x, y, z], [x + s * .55, y + .06, z], .12, .13, 9).cyl([x + s * .55, y, z], [x + s * .57, y + h * .30, z], .13, .11, 9).ball(x + s * .57, y + h * .30, z, .11, .11, .11, 8); } }
 MAPS.redrock = {
     ground: { edge: 5, stones: .66, weeds: .16, leaves: .04, loose: 2.0, dry: 1, stoneT: [1.35, .72, .5] },
-    name: 'Redrock', about: 'Old mining town: a dark mine full of pillars leads to B', wall: 'ruin', seed: 127, edge: 1.13,
+    name: 'Redrock', about: 'Old mining town: a dark mine full of pillars leads to B', wall: 'ruin', seed: 127, edge: 1.03,
     sites: [{ id: 'A', x: 9, z: -31, w: 14, d: 12, y: 0 }, { id: 'B', x: 8, z: 31, w: 14, d: 12, y: 0 }],
     spawn: { T: { x: -39, z: 2, yaw: Math.PI / 2 }, CT: { x: 39, z: -1, yaw: -Math.PI / 2 } }, buy: { T: [-47, -9, -31, 13], CT: [31, -11, 47, 9] },
     places: [['T spawn', -46, -8, -32, 12], ['CT spawn', 32, -10, 46, 8], ['A site', -2, -40, 20, -22], ['B site', -4, 22, 20, 40], ['Square', -4, -8, 14, 10], ['Main street', -32, -2, 32, 4], ['Mine', -34, 24, -4, 36], ['Shaft', 2, 10, 8, 22], ['Gulch', 2, -22, 8, -8], ['North trail', -44, -32, -2, -8], ['South trail', -42, 12, -4, 36], ['East yard', 20, -34, 44, -10], ['Rail yard', 20, 8, 44, 32], ['Cut', -26, -26, -20, 30]],

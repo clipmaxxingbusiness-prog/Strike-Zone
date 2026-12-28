@@ -28,7 +28,7 @@ function lampPost(x, z, c = [1, .80, .52], h = 4.6, k = 1.2) { box(x, z, .24, .2
 // ================================================================ Frostport
 MAPS.frostport = {
     ground: { edge: 3, stones: .75, weeds: .04, leaves: .05, loose: .7, dry: 1, stoneT: [.8, .84, .9] },
-    half: 50, detour: { A: { way: 0, p: .65, stage: [45.6, -6.6], start: [45.8, 16], legs: [[43.4, -14.2], [37.6, -14.2]] } }, name: 'Frostport', about: 'Snowy harbor: go along the quay or over the deck of a cargo ship', wall: 'works', seed: 34, edge: .86,
+    half: 50, detour: { A: { way: 0, p: .65, stage: [45.6, -6.6], start: [45.8, 16], legs: [[43.4, -14.2], [37.6, -14.2]] } }, name: 'Frostport', about: 'Snowy harbor: go along the quay or over the deck of a cargo ship', wall: 'works', seed: 34, edge: .78,
     sites: [{ id: 'A', x: 29, z: -21, w: 14, d: 12, y: 0 }, { id: 'B', x: -33, z: -16, w: 14, d: 12, y: 0 }],
     spawn: { T: { x: 0, z: 37, yaw: 0 }, CT: { x: 0, z: -37.5, yaw: Math.PI } }, buy: { T: [-14, 31, 16, 43], CT: [-14, -43, 14, -31.5] },
     places: [['T spawn', -12, 32, 14, 42], ['CT spawn', -12, -42, 12, -32], ['A site', 18, -32, 40, -10], ['B site', -44, -26, -24, -6], ['Ship', 40.5, -18, 50, 30], ['Quay', 28, -10, 40.5, 40], ['Middle', -10, -10, 6, 8], ['Office', 6, -12, 22, 2], ['Cold store', 4, 14, 30, 20], ['Rail yard', -44, 6, -12, 40], ['Pipes', -42, -6, -34, 6], ['Alley', -24, -10, -10, -2], ['T middle', -6, 8, 6, 32]],
@@ -126,7 +126,7 @@ MAPS.vigna = {
 // ================================================================ Depot
 MAPS.depot = {
     ground: { edge: 5, stones: .50, weeds: .20, leaves: .10, loose: 1.3, paper: 1, dry: .5, stoneT: [.7, .72, .78] },
-    name: 'Depot', about: 'Small freight yard at night: conveyor belts carry you through the tunnel', wall: 'works', seed: 71, small: true, edge: 1.14, flow: [{ kind: 'belt', x0: -9, z0: -1.7, x1: 9, z1: .6, v: [2.6, 0] }, { kind: 'belt', x0: -9, z0: 1.4, x1: 9, z1: 3.7, v: [-2.6, 0] }],
+    name: 'Depot', about: 'Small freight yard at night: conveyor belts carry you through the tunnel', wall: 'works', seed: 71, small: true, edge: 1.06, flow: [{ kind: 'belt', x0: -9, z0: -1.7, x1: 9, z1: .6, v: [2.6, 0] }, { kind: 'belt', x0: -9, z0: 1.4, x1: 9, z1: 3.7, v: [-2.6, 0] }],
     sites: [{ id: 'A', x: 17, z: -7, w: 10, d: 9, y: 0 }, { id: 'B', x: -17, z: -7, w: 10, d: 9, y: 0 }],
     spawn: { T: { x: 0, z: 19, yaw: 0 }, CT: { x: 0, z: -19, yaw: Math.PI } }, buy: { T: [-9, 13, 9, 23], CT: [-9, -23, 9, -14] },
     places: [['T spawn', -8, 14, 8, 22], ['CT spawn', -8, -22, 8, -14], ['A site', 10, -14, 24, 0], ['B site', -24, -14, -10, 0], ['Tunnel', -3, -8, 3, 8], ['A ramp', 10, 0, 24, 22], ['B ramp', -24, 0, -10, 22], ['Yard', -24, -22, 24, 22]],

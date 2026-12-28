@@ -16,6 +16,7 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 - **Bots** in three difficulties that see, hear and warn each other
 - **Play with friends:** up to 10 people, bots fill the empty places
 - **Agents, 699 skins, twenty cases, eighteen kinds of knives and 40 pairs of gloves**, paid with play money only
+- **Premier**: map bans, a rating with seven tiers, overtime, and bot lobbies with their own styles, buys and chat. XP and levels in every mode
 - **Market** to buy any skin directly, and an inventory in the pause menu to change skins during a match
 
 ## Controls (computer)

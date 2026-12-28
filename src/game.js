@@ -118,6 +118,7 @@ function helperOf(t, by) { if (!by || by === t) return null; let best = null, m 
 function kill(t, by, o = {}) {
     const as = o.as !== undefined ? o.as : helperOf(t, by); o.as = as; if (as && as.e) { as.e.assists = (as.e.assists || 0) + 1; if (as.e === me) { earn(PAY.assist); assistPay(t); } } t.hurtBy = null;
     t.hp = 0; t.dead = true; t.deadT = 0; t.deaths++; t.zoom = 0; t.work = null; t.hitDir = o.dir || null; t.hitZone = o.zone; t.rag = null; const wid = o.wid || 'bomb', I = ITEM(wid);
+    premKill(t, by, o);
     if (by && by !== t) { by.kills++; if (o.zone === 'head') by.heads++; if (isDM()) { if (isFFA()) ffaScore(); else if (by.squad !== t.squad && isMoon()) G.score[by.squad]++; const g = by.guns[by.slot]; if (g && WEAPONS[g.id].mag) g.reserve = WEAPONS[g.id].reserve; } else if (!NET.client) give(by, I.reward || 0); if (by === me) { killPay(wid, I, by.squad !== t.squad, o.zone === 'head'); earn(isDM() ? dmCoins(I) + (o.zone === 'head' ? 2 : 0) : PAY.kill + (o.zone === 'head' ? PAY.head : 0)); earned.kills++; const g = Object.values(me.guns).find(g => g && g.own && g.skin && g.id === wid); if (g && g.skin.st !== undefined) g.skin.st++; career.kills++; if (o.zone === 'head') career.heads++; } } if (t === me) career.deaths++;
     log(killLine(t, by, wid, o), by === me || t === me); Sound.at('die', t); noticeDeath(t, by); if (NET.host) netAll('kill', ents.indexOf(t), ents.indexOf(by), wid, o.zone || '', o.dir ? o.dir.map(r2) : 0, (o.smoke ? 1 : 0) + (o.noscope ? 2 : 0) + (o.wall ? 4 : 0) + (o.blind ? 8 : 0), as && as.e ? ents.indexOf(as.e) : -1, as && as.flash ? 1 : 0);
     if (isLadder() && by && by !== t) ladderKill(t, by, wid);
@@ -224,12 +225,12 @@ function freshKit(e) { e.guns = { primary: null, pistol: dressGun(e, newGun(side
 const teamSize = (map, mode) => MAPS[map].small ? (RESPAWN[mode] ? 4 : 3) : RULES.teamSize;
 // `net`: {squad, name, link, bots} when a friend plays along
 function startMatch(mySide, diff, length = 'normal', net = null, mode = 'bomb') {  wantPics();
-    G.mode = mode; G.zone = null; G.dm = RESPAWN[mode] ? modeRules(mode, length, net && !net.bots) : null;
+    G.mode = mode; G.zone = null; G.prem = null; ents.forEach(e => { e.sk = null; e.rt = 0; }); G.dm = RESPAWN[mode] ? modeRules(mode, length, net && !net.bots) : null;
     G.diff = DIFFICULTY[diff]; G.sides = [mySide, other(mySide)]; G.score = [0, 0]; G.streak = [0, 0]; G.round = 0; RULES.winRounds = MATCHES[length].win; RULES.halfAfter = MATCHES[length].half;
     const names = [...NAMES]; ents = [me]; const TS = teamSize(MAP.id, mode); for (let i = 1; i < TS * 2; i++) ents.push(mkEnt(names[i - 1], i < TS ? 0 : 1, i % 5)); bots = ents.slice(1); if (!PHONE) for (const b of bots) if (Math.random() < .25) { const g = pick(Object.values(SKINS).filter(s => s.w === 'glove')); b.wear = { g: [g.id, +rnd(0, .5).toFixed(3)] }; }
 if (net) { const sq = [[me], []], it = [...NAMES]; for (const L of net.links) { const p = mkEnt(L.pal, L.team, 3); p.net = L; p.eq = L.eq; p.wear = L.wear; L.ent = p; sq[L.team].push(p); } const N = net.bots ? Math.max(TS, sq[0].length, sq[1].length) : 0; for (const q of [0, 1]) while (sq[q].length < N) sq[q].push(mkEnt(it.shift() || 'Bot', q, sq[q].length % 5)); ents = [...sq[0], ...sq[1]]; bots = ents.filter(e => e !== me && !e.net); }
     if (isFFA()) { ents = [me, ...ents.filter(e => e !== me && e.net), ...bots]; ents.forEach((e, i) => { e.squad = i; }); G.sides = ents.map((e, i) => i % 2 ? other(mySide) : mySide); }
-    earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; startRound();
+    earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; if (mode === 'prem') premSetup(); startRound();
 }
 // ================================================================ deathmatch
 // a fresh start for one person; used every round and at every respawn
@@ -262,7 +263,7 @@ function startRound() {
 }
 function endRound(winner, why) {
     if (G.phase !== 'live') return; G.phase = 'over'; G.t = RULES.endPause; closeBuy(); ents.forEach(e => { e.work = null; });
-    const w = G.sides.indexOf(winner), l = 1 - w; G.score[w]++; G.streak[l]++; G.streak[w] = Math.max(0, G.streak[w] - 1);
+    const w = G.sides.indexOf(winner), l = 1 - w; G.score[w]++; G.streak[l]++; G.streak[w] = Math.max(0, G.streak[w] - 1); premRound(w);
     const lossPay = MONEY.loss[clamp(G.streak[l], 1, 5) - 1] + (G.bomb && winner === 'CT' ? MONEY.plantButLost : 0), winPay = MONEY.win[why];
     ents.forEach(e => give(e, e.squad === w ? winPay : lossPay)); G.last = { winner, why, pay: w === 0 ? winPay : lossPay, won: w === 0 };
     if (NET.host) netAll('over', winner, why, winPay, lossPay, G.score[0], G.score[1]); roundOver(winner, why, w);
@@ -273,12 +274,12 @@ function roundOver(winner, why, w) {
 }
 function nextRound() {
     if (isDM()) return endMatch();
-    if (Math.max(...G.score) >= RULES.winRounds) return endMatch();
+    if (Math.max(...G.score) >= RULES.winRounds) return endMatch(); if (premTie() || premSwap()) return;
     if (G.round === RULES.halfAfter) { G.sides.reverse(); G.streak = [0, 0]; ents.forEach(e => { e.money = MONEY.start; e.dead = true; }); startRound(); announce('Halftime: teams switched sides', `You are now a ${side(me) === 'T' ? 'Terrorist' : 'Counter-Terrorist'}. Money is back to $${MONEY.start}.`); return; }
     startRound();
 }
 // coins and case drops for finishing a match; longer matches pay more
-function matchRewards() { const won = G.score[0] > G.score[1], k = RULES.winRounds / 7; earn(Math.round((PAY.match + (won ? PAY.win : 0)) * k * (G.mode === 'comp' ? 1.5 : 1))); let n = RULES.winRounds < 5 ? (Math.random() < .6 ? 1 : 0) : RULES.winRounds > 10 ? 2 : 1; if (won && Math.random() < .5) n++; for (; n > 0; n--) { const b = pick(Object.keys(CASES)); bag.cases[b] = (bag.cases[b] || 0) + 1; earned.drops.push(b); } saveBag(); }
+function matchRewards() { const won = G.score[0] > G.score[1], k = Math.min(16, RULES.winRounds) / 7; earn(Math.round((PAY.match + (won ? PAY.win : 0)) * k * (G.mode === 'prem' ? 2 : G.mode === 'comp' ? 1.5 : 1))); let n = RULES.winRounds < 5 ? (Math.random() < .6 ? 1 : 0) : RULES.winRounds > 10 ? 2 : 1; if (won && Math.random() < .5) n++; for (; n > 0; n--) { const b = pick(Object.keys(CASES)); bag.cases[b] = (bag.cases[b] || 0) + 1; earned.drops.push(b); } saveBag(); giveXP(won); if (G.mode === 'prem') premDone(won); }
 function endMatch() { if (NET.host) { netAll('end'); NET.state = 'lobby'; for (const L of NET.links) { L.ent = null; L.ready = L.waiting = false; } } G.phase = 'end'; matchRewards(); career.matches++; if (G.score[0] > G.score[1]) career.wins++; saveCareer(); showMatchEnd(); }
 
 // planting and defusing: call every frame while `e` keeps at it; anything that stops calling it cancels the work
@@ -401,7 +402,7 @@ function drawScene() {
         if (p.line) { const [a, d, L] = p.line, k = 1 - p.life / p.t, l = Math.min(L, 6), s = k * (L - l) + Math.min(1.2, L * .1), q = add(a, d, s); R.parts.push([...q, .012, 5, 3.8, 2, -.55, d[0] * l, d[1] * l, d[2] * l, 3]); continue; } if (p.bolt) { R.parts.push([...p.bolt[0], .015, 3, 5, 12, -1, ...p.bolt[1], 3]); continue; }
         const k = clamp(1 - p.life / p.t, 0, 1), s = lerp(p.s0, p.s1, Math.sqrt(k)), a = p.ty === 2 ? p.a * Math.min(1, p.life / p.t * 2) : p.a * Math.min(1, p.life / p.t * 1.8); R.parts.push([p.x, p.y, p.z, s, ...p.c, a, p.ty === 1 ? 0 : (p.rot || 0) + k * .6, 0, 0, p.ty + Math.min(.99, p.sd)]);
     }
-    if (eye === me && me.pin && me.slot === 'nade' && cfg.nadePath && G.mode !== 'comp') nadePath();
+    if (eye === me && me.pin && me.slot === 'nade' && cfg.nadePath && G.mode !== 'comp' && G.mode !== 'prem') nadePath();
     if (demo && paused) drawHands(demo.e); else if (eye && !eye.dead && !scoped()) drawHands(eye);
 }
 function led(x, y, z, B, k) { R.queue.push({ mesh: LED[k], M: matB(B, add(add(add([x, y, z], B.u, .092), B.r, .13), B.f, .06)) }); }

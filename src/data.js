@@ -19,7 +19,7 @@ const MATCHES = { short: { label: 'Short', win: 4, half: 3 }, normal: { label: '
 
 // kills to win and seconds on the clock: for teams (moon shots), everybody alone (deathmatch), and 1 against 1
 const DEATHMATCH = { short: { goal: 25, solo: 15, duel: 10, time: 300 }, normal: { goal: 50, solo: 30, duel: 20, time: 600 }, long: { goal: 100, solo: 50, duel: 30, time: 900 } }, DM_WAIT = 2, DM_SAFE = 1.5;
-const MODES = { bomb: 'Casual', comp: 'Competitive', dm: 'Deathmatch', ladder: 'Gun Ladder', zone: 'Hot Zone', moon: 'Moon Shots' };   // competitive: hard bots and a map nobody picked
+const MODES = { bomb: 'Casual', comp: 'Competitive', prem: 'Premier', dm: 'Deathmatch', ladder: 'Gun Ladder', zone: 'Hot Zone', moon: 'Moon Shots' };   // competitive: hard bots and a map nobody picked
 
 const MONEY = {
     start: 800, max: 16000,
@@ -31,9 +31,9 @@ const MONEY = {
 // How good the bots are. react = seconds before they shoot, err = how shaky their aim is, dmg = damage they do to YOU.
 // edge = how much steadier defenders aim; it keeps both sides winning about equally often (tuned by simulating matches).
 const DIFFICULTY = {
-    easy:   { label: 'Easy',   react: .75, err: .052, dmg: .6,  head: 0, edge: .78, brain: .45, sense: .5 },
-    normal: { label: 'Normal', react: .48, err: .034, dmg: .85, head: .1, edge: .63, brain: .8, sense: 1 },
-    hard:   { label: 'Hard',   react: .28, err: .022, dmg: 1,   head: .3, edge: .56, brain: 1, sense: 1.5 },
+    easy:   { label: 'Easy',   react: .75, err: .052, dmg: .6,  head: 0, edge: .86, brain: .45, sense: .5 },
+    normal: { label: 'Normal', react: .54, err: .040, dmg: .85, head: .05, edge: .84, brain: .8, sense: 1 },
+    hard:   { label: 'Hard',   react: .34, err: .030, dmg: 1,   head: .1, edge: .86, brain: 1, sense: 1.5 },
 };
 
 // ---------------------------------------------------------------- guns
