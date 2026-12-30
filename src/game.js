@@ -230,7 +230,7 @@ function startMatch(mySide, diff, length = 'normal', net = null, mode = 'bomb') 
     const names = [...NAMES]; ents = [me]; const TS = teamSize(MAP.id, mode); for (let i = 1; i < TS * 2; i++) ents.push(mkEnt(names[i - 1], i < TS ? 0 : 1, i % 5)); bots = ents.slice(1); if (!PHONE) for (const b of bots) if (Math.random() < .25) { const g = pick(Object.values(SKINS).filter(s => s.w === 'glove')); b.wear = { g: [g.id, +rnd(0, .5).toFixed(3)] }; }
 if (net) { const sq = [[me], []], it = [...NAMES]; for (const L of net.links) { const p = mkEnt(L.pal, L.team, 3); p.net = L; p.eq = L.eq; p.wear = L.wear; L.ent = p; sq[L.team].push(p); } const N = net.bots ? Math.max(TS, sq[0].length, sq[1].length) : 0; for (const q of [0, 1]) while (sq[q].length < N) sq[q].push(mkEnt(it.shift() || 'Bot', q, sq[q].length % 5)); ents = [...sq[0], ...sq[1]]; bots = ents.filter(e => e !== me && !e.net); }
     if (isFFA()) { ents = [me, ...ents.filter(e => e !== me && e.net), ...bots]; ents.forEach((e, i) => { e.squad = i; }); G.sides = ents.map((e, i) => i % 2 ? other(mySide) : mySide); }
-    earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; if (mode === 'prem') premSetup(); startRound();
+    earned = { coins: 0, kills: 0, drops: [] }; ents.forEach(e => { e.money = MONEY.start; e.kills = e.deaths = e.heads = e.assists = e.lvl = 0; e.dead = true; e.load = null; e.likes = null; }); if (net) netRoster(); feed.length = 0; if (mode === 'prem') premSetup(); chatReset(); startRound();
 }
 // ================================================================ deathmatch
 // a fresh start for one person; used every round and at every respawn
@@ -289,7 +289,7 @@ function workOn(e, kind, dt) {
 }
 function planted(e, x, y, z, site) {
     if (NET.host) netAll('plant', ents.indexOf(e), r2(x), r2(y), r2(z), site); if (e === me) earn(PAY.bomb); e.work = null;
-    { e.bomb = false; if (e.slot === 'bomb') { e.slot = 'knife'; switchTo(e, bestSlot(e)); } G.bomb = { x, y, z, t: RULES.bombTime, beep: .5, site }; log(`${tag(e)} planted the bomb at ${G.bomb.site}`); announce(`Bomb planted at ${G.bomb.site}`, side(me) === 'T' ? 'Protect it until it explodes' : `Defuse it: hold ${keyName('use')} next to the bomb (${me.kit ? 5 : 10} seconds)`); Sound.play('planted'); botsBombPlanted(); }
+    { e.bomb = false; if (e.slot === 'bomb') { e.slot = 'knife'; switchTo(e, bestSlot(e)); } G.bomb = { x, y, z, t: RULES.bombTime, beep: .5, site }; log(`${tag(e)} planted the bomb at ${G.bomb.site}`); sayPlant(); announce(`Bomb planted at ${G.bomb.site}`, side(me) === 'T' ? 'Protect it until it explodes' : `Defuse it: hold ${keyName('use')} next to the bomb (${me.kit ? 5 : 10} seconds)`); Sound.play('planted'); botsBombPlanted(); }
 }
 function defused(e) { if (NET.host) netAll('defuse', ents.indexOf(e)); if (e === me) earn(PAY.bomb); e.work = null; G.bomb.done = true; log(`${tag(e)} defused the bomb`); Sound.at('defused', G.bomb); }
 const canPlant = e => G.phase === 'live' && e.bomb && !G.bomb && e.onGround && !!siteAt(e);

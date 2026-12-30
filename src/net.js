@@ -90,6 +90,7 @@ function netThrew(e, id, p, v) { if (!NET.on) return 0; const nid = (NET.host ? 
 
 // ================================================================ messages the host understands
 const HOST_ON = {
+    chat(t, all) { const e = this.ent; if (!e || typeof t !== 'string' || NET.state !== 'match' || performance.now() - (this.chatT || -9e9) < 500) return; this.chatT = performance.now(); personSays(e, t, !!all); },
     // somebody changed skins during the match
     dress(eq, wear) { this.eq = cleanEq(eq); this.wear = cleanWear(wear); const e = this.ent; if (!e || e.net !== this) return; e.eq = this.eq; e.wear = this.wear; for (const g of Object.values(e.guns)) if (g) { const q = e.eq[g.id]; g.skin = q ? { k: q[0], w: q[1] } : null; } netOthers(this, 'dressed', ents.indexOf(e), e.wear); },
     hello(ver, name, eq, phone, wear) {
@@ -110,6 +111,7 @@ const HOST_ON = {
 // ================================================================ messages the friend's device understands
 const sq = i => i ^ NET.flip;   // the host counts his own team as 0; here your own team is always 0
 const CLIENT_ON = {
+    chat(i, t, all) { const e = ents[i]; if (e && e !== me && typeof t === 'string') showLine(e, t.slice(0, 160), !!all); },
     lobby(name, opts, who) { NET.pal = cleanName(name); if (NET.state !== 'match' && NET.state !== 'loading') NET.state = 'lobby'; if (opts && MAPS[opts.map]) NET.hostOpts = opts; NET.who = Array.isArray(who) ? who.slice(0, MAXP).map(q => [cleanName(q[0]), q[1] | 0, q[2] | 0]) : []; NET.note = ''; refresh(); if (view !== 'friend' && G.phase === 'menu' && !roll) { view = 'friend'; refresh(); } },
     soon(dm) { NET.soon = dm ? 'Getting you into the match.' : 'The match is already running. You join at the start of the next round.'; refresh(); },
     dressed(i, wear) { const e = ents[i]; if (e && e !== me) e.wear = cleanWear(wear); },
@@ -120,7 +122,7 @@ const CLIENT_ON = {
     start(map) { if (!MAPS[map]) return; NET.state = 'loading'; toMain('friend'); setTimeout(() => { if (MAP.id !== map) { loadMap(map); applySettings(false); } pick_.map = map; if (NET.link) NET.link.ev('ready'); }, 60); },
     roster(you, list, win, half, mode, goal, secs, len) {
         G.mode = MODES[mode] ? mode : 'bomb'; G.zone = null; G.dm = isDM() ? { goal: goal | 0, time: secs | 0, len: LADDER[len] ? len : 'normal' } : null; NET.flip = isFFA() ? 0 : list[you][1]; RULES.winRounds = win | 0; RULES.halfAfter = half | 0; const joining = NET.state !== 'match'; ents = list.map((q, i) => { const e = i === you ? me : mkEnt(cleanName(q[0]), 0, q[2] | 0); e.squad = sq(q[1]); if (e !== me) e.wear = cleanWear(q[3]); [e.kills, e.deaths, e.heads, e.assists, e.lvl] = (q[4] || []).concat(0, 0, 0, 0, 0).slice(0, 5).map(v => v | 0); e.money = MONEY.start; e.dead = true; e.trk = null; e.sp = 0; return e; }); bots = []; me.threw = 0; me.guns.primary = null; G.sides = ['', '']; if (!joining) return;
-        earned = { coins: 0, kills: 0, drops: [] }; feed.length = 0; G.round = 0; G.score = [0, 0]; NET.state = 'match'; NET.soon = ''; netEnter(); if (G.mode === 'comp') mapCard(MAP.id, MAPS[MAP.id].about);
+        earned = { coins: 0, kills: 0, drops: [] }; feed.length = 0; chat.length = chatQ.length = 0; G.round = 0; G.score = [0, 0]; NET.state = 'match'; NET.soon = ''; netEnter(); if (G.mode === 'comp') mapCard(MAP.id, MAPS[MAP.id].about);
     },
     round(n, sides, pos, bomb, s0, s1) {
         const S = isFFA() ? sides.map(q => q === 'T' ? 'T' : 'CT') : [sides[sq(0)], sides[sq(1)]], half = n > 1 && G.sides[0] && S[0] !== G.sides[0]; G.round = n; G.sides = S; G.score = NET.flip ? [s1, s0] : [s0, s1]; if (isFFA()) ffaScore(); G.phase = 'freeze'; G.t = RULES.freeze; G.clock = 0; G.bomb = null; G.last = null; drops = []; fx = []; shells = []; lightsFx = []; flying = []; smokes = []; fires.forEach(f => f.stop && f.stop()); fires = []; decoys = []; spec = null; hurtFrom = null; clearDecals(); $('banner').className = '';

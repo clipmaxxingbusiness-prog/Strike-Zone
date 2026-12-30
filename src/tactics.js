@@ -1,6 +1,6 @@
 // STRIKE ZONE — team plans: who goes where, fakes and lurkers, defensive setups, and how the defenders take a site back.
 'use strict';
-const plan = { site: 'A', go: 14, alert: null, retake: false, play: 'split', heat: { A: 0, B: 0 }, checked: new Set(), checks: [] };
+const plan = { site: 'A', go: 14, alert: null, retake: false, play: 'split', hot: [], moves: 0, heat: { A: 0, B: 0 }, checked: new Set(), checks: [] };
 // what the bots remember from earlier rounds of this match: ways in where friends died, places somebody camped at, sites played
 const memo = { way: {}, camp: [], sites: [], hot: [] };
 const otherSite = id => id === 'A' ? 'B' : 'A', distTo = (a, x, z) => Math.hypot(a.x - x, a.z - z), shuffled = L => L.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
@@ -50,7 +50,7 @@ function streetHeld(t, by) {
     for (const b of T) { b.lane = new Float32Array(b.lane || NN * NN); dearLine(b.lane, h, 1.1); if (!b.tgt) b.repath = 0; }
     const S = siteById(plan.site), there = T.filter(b => flat(b, S) < 17).length, same = plan.hot.filter(q => time - q.t < 30 && (Math.hypot(q.kx - h.kx, q.kz - h.kz) < 12 || flat(q, h) < 10)).length, played = RULES.roundTime - G.t;
     if (me.bomb || plan.play === 'rush' && same < 3 || there > 1 || plan.moves > 1 || G.t < 30 || T.length < 2) return; if (!smart(same > 1 ? 1.1 : .3)) return;
-    plan.moves++; const d = id => Math.min(...ENTRY[id].map(q => Math.hypot(q[0] - h.kx, q[1] - h.kz))), away = Math.abs(d('A') - d('B')) < 6 ? cooler() : d('A') > d('B') ? 'A' : 'B'; callSite(away, rnd(4, 9));
+    plan.moves++; const d = id => Math.min(...ENTRY[id].map(q => Math.hypot(q[0] - h.kx, q[1] - h.kz))), away = Math.abs(d('A') - d('B')) < 6 ? cooler() : d('A') > d('B') ? 'A' : 'B'; callSite(away, rnd(4, 9)); saySwitch(away);
 }
 // not everybody runs after somebody he saw: one goes, the bomb never does
 const mayChase = b => { if (isDM()) return true; const T = side(b) === 'T'; if (T && !G.bomb && b.bomb) return false; return bots.filter(o => o !== b && !o.dead && o.squad === b.squad && o.chase && flat(o, b) < 30).length < (T && !G.bomb ? 1 : 2); };
@@ -97,13 +97,13 @@ function defendPlan() {
 }
 function botsNewRound() {
     if (G.round <= 1) { memo.way = {}; memo.camp = []; memo.sites = []; memo.hot = []; } if (memo.half !== G.sides[0]) { memo.half = G.sides[0]; memo.way = {}; memo.camp = []; memo.hot = []; }
-    Object.assign(plan, { alert: null, retake: false, cutter: null, fieldFor: null, re: null }); bots.forEach(b => { freshBot(b); b.lane = pick(LANES); }); if (isDM()) return; attackPlan(); defendPlan();
+    Object.assign(plan, { alert: null, retake: false, cutter: null, fieldFor: null, re: null }); bots.forEach(b => { freshBot(b); b.lane = pick(LANES); }); if (isDM()) return; attackPlan(); defendPlan(); sayPlan();
 }
 // somebody saw attackers near a site: how many come to help depends on what was seen, and one always stays behind
 function raiseAlert(site, seen, bomb, x, z) {
     const A = plan.alert; if (A && A.site === site) { A.t = time; if (seen <= A.n && !(bomb && !A.bomb)) return; } plan.alert = { site, t: time, x, z, n: seen, bomb: bomb || (A && A.site === site && A.bomb) };
     // the bomb or three people: this is it, everybody comes. Three without the bomb could be a trick, so often one stays with the other site
-    const away = shuffled(bots.filter(o => !o.dead && side(o) === 'CT' && o.post !== site)).sort((a, b) => (b.post === 'mid') - (a.post === 'mid')), all = bomb || seen > 2; let n = all ? 5 : seen > 1 ? 2 : 1; const anchor = !bomb && (!all || Math.random() < .55); let flank = away.length > 1 && seen > 1 && Math.random() < .5 ? 1 : 0;
+    const away = shuffled(bots.filter(o => !o.dead && side(o) === 'CT' && o.post !== site)).sort((a, b) => (b.post === 'mid') - (a.post === 'mid')), all = bomb || seen > 2; let n = all ? 5 : seen > 1 ? 2 : 1; const anchor = !bomb && (!all || Math.random() < .55); if (away.length) sayRotate(site, all, bomb); let flank = away.length > 1 && seen > 1 && Math.random() < .5 ? 1 : 0;
     for (const o of away) { if (n <= 0) break; if (anchor && o.post !== 'mid' && !away.some(q => q !== o && q.post === o.post)) continue; n--; o.rotate = rnd(.25, 1.1) / Math.max(.6, G.diff.brain); o.post = site; o.spot = null; o.push = null;
         // one of the helpers comes round the side instead of running into the site through the back door
         if (flank && (n > 0 || o.post === 'mid')) { flank--; const w = pick(WAYS[site].slice(1)), h = pick(w.hold), S = siteById(site); o.push = { x: h.x, z: h.z, until: RULES.roundTime - G.t + rnd(11, 17), look: { x: w.x, z: w.z }, back: S }; } }

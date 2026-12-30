@@ -1,6 +1,6 @@
 // STRIKE ZONE — everything on top of the 3D view: score, radar, kill feed, buy menu.
 'use strict';
-const css = s => s.toLowerCase();                                  // 'T' → class "t", 'CT' → class "ct"
+const css = s => (s || 'T').toLowerCase();                                  // 'T' → class "t", 'CT' → class "ct"
 const tag = e => `<b class="${css(side(e))}">${e === me ? 'You' : e.name}</b>`;
 const money = n => '$' + n.toLocaleString('en-US');
 const teamName = s => s === 'T' ? 'Terrorists' : 'Counter-Terrorists';

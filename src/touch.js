@@ -2,14 +2,15 @@
 'use strict';
 const ICON = {
     lock: '<path fill-rule="evenodd" d="M7 10V7.500a5 5 0 0 1 10 0V10h1.500v11h-13V10zm2.500 0h5V7.500a2.500 2.500 0 0 0-5 0z"/>',
+    chat: '<path d="M3 4h18v12H10l-5 4.500V16H3z"/>',
     fire: '<path d="M12 2c2 2 3 4.500 3 7v3H9V9c0-2.500 1-5 3-7zM9 13.500h6V20H9zM8 21h8v1.500H8z"/>', aim: '<path fill-rule="evenodd" d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zm0 2a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13z"/><path d="M11 1.500h2V9h-2zM11 15h2v7.500h-2zM1.500 11H9v2H1.500zM15 11h7.500v2H15z"/>', short: '<path d="M4 17c2-8 9-10 13-5l2-2v7h-7l2.500-2.500C11 10.500 7.500 12 6.500 17z"/>',
     jump: '<path d="M12 3l8 8.500h-5V21H9v-9.500H4z"/>', crouch: '<path d="M4 6l8 7 8-7v4.500l-8 7-8-7zM4 19h16v2H4z"/>', reload: '<path d="M12 4a8 8 0 1 0 8 8h-2.500A5.500 5.500 0 1 1 12 6.500V10l5.500-4.800L12 .5z"/>', pause: '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>', score: '<path d="M3 5h18v2.500H3zM3 10.700h18v2.500H3zM3 16.500h18V19H3z"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 // name, label for screen readers, distance of its middle from the right and bottom edge, size
 const PADS = [['fire', 'Shoot', 100, 108, 82], ['aim', 'Scope', 104, 188, 54], ['jump', 'Jump', 34, 176, 54], ['crouch', 'Crouch', 34, 46, 54], ['reload', 'Reload', 178, 62, 48]];
-$('touch').innerHTML = `<div id="stick"><i></i><b>${ico('lock')}</b></div>${PADS.map(([k, n, r, b, d]) => `<button class="tb" data-tb="${k}" aria-label="${n}" style="--r:${r};--y:${b};--d:${d}">${ico(k)}</button>`).join('')}<button class="tb left" data-tb="fire2" aria-label="Shoot" style="--d:52">${ico('fire')}</button><button class="tb word" data-tb="use"></button><button class="tb word" data-tb="buy">Buy</button><button class="tb top" data-tb="score" aria-label="Scoreboard">${ico('score')}</button><button class="tb top" data-tb="pause" aria-label="Pause">${ico('pause')}</button>`;
-const TBTN = {}; $('touch').querySelectorAll('[data-tb]').forEach(b => { TBTN[b.dataset.tb] = b; });
+$('touch').innerHTML = `<div id="stick"><i></i><b>${ico('lock')}</b></div>${PADS.map(([k, n, r, b, d]) => `<button class="tb" data-tb="${k}" aria-label="${n}" style="--r:${r};--y:${b};--d:${d}">${ico(k)}</button>`).join('')}<button class="tb left" data-tb="fire2" aria-label="Shoot" style="--d:52">${ico('fire')}</button><button class="tb word" data-tb="use"></button><button class="tb word" data-tb="buy">Buy</button><button class="tb top" data-tb="score" aria-label="Scoreboard">${ico('score')}</button><button class="tb top" data-tb="chat" aria-label="Chat">${ico('chat')}</button><button class="tb top" data-tb="pause" aria-label="Pause">${ico('pause')}</button>`;
+const TBTN = {}; $('touch').querySelectorAll('[data-tb]').forEach(b => { TBTN[b.dataset.tb] = b; }); TBTN.chat.addEventListener('touchend', e => { e.preventDefault(); if (running()) { dropFingers(); Chat.show(true); } });
 
 const fingers = new Map(), STICK_R = 52; let aimAt = null, aimT = 0, autoT = 0, autoOn = false, runLock = false, holdT = 0; const tipsSeen = store.get('sz-tips', { lock: false });
 const running = () => PHONE && !paused && G.phase !== 'menu' && G.phase !== 'end';

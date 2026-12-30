@@ -42,12 +42,13 @@ function autoPC(real) {
 // ================================================================ input. `act` holds what you are doing, whatever keys you picked
 const isDown = {};
 function press(code) {
+    if (Chat.open) return;
     const a = Object.keys(binds).find(k => binds[k] === code), n = /^Digit(\d)$/.exec(code); if (buyOpen && n) return buyKey(+n[1]); if (buyOpen && (code === 'Mouse0' || code === 'Mouse2')) return buyClick(code === 'Mouse2'); if (a) doAct(a);
 }
 function doAct(a) {
     if (me.dead && a === 'fire') return specNext(); if (cfg.crouchT && (a === 'crouch' || a === 'crouch2')) { act.crouch = !act.crouch; return; } if (cfg.walkT && a === 'walk') { act.walk = !act.walk; return; } act[a] = true; const slot = { slot1: 'primary', slot2: 'pistol', slot5: 'bomb' }[a], nade = { nadeHe: 'he', nadeFlash: 'flash', nadeSmoke: 'smoke', nadeDecoy: 'decoy' }[a];
     if (a === 'fire') trig = true; else if (a === 'alt') zoomStep(); else if (a === 'buy') { if (buyOpen) closeBuy(); else openBuy(); } else if (slot) switchTo(me, slot); else if (a === 'slot3') switchTo(me, me.slot === 'knife' && me.guns.zeus ? 'zeus' : 'knife'); else if (a === 'slot4') cycleNade(); else if (nade && me.nades.includes(nade)) switchTo(me, 'nade', nade); else if (a === 'nadeFire') { const f = me.nades.find(x => NADES[x].fire); if (f) switchTo(me, 'nade', f); }
-    else if (a === 'reload' && !me.dead) startReload(me); else if (a === 'last') switchTo(me, hasSlot(me, me.last) ? me.last : bestSlot(me)); else if (a === 'drop' && !me.dead && !me.work) dropHeld(); else if (a === 'use') pressUse(); else if (a === 'inspect') startInspect(); else if (a === 'mute') announce(Sound.toggle() ? 'Sound off' : 'Sound on');
+    else if (a === 'reload' && !me.dead) startReload(me); else if (a === 'last') switchTo(me, hasSlot(me, me.last) ? me.last : bestSlot(me)); else if (a === 'drop' && !me.dead && !me.work) dropHeld(); else if (a === 'use') pressUse(); else if (a === 'inspect') startInspect(); else if (a === 'chatAll' || a === 'chatTeam') Chat.show(true, a === 'chatAll' || isFFA()); else if (a === 'mute') announce(Sound.toggle() ? 'Sound off' : 'Sound on');
 }
 const release = code => { const a = Object.keys(binds).find(k => binds[k] === code); if (!a || cfg.crouchT && (a === 'crouch' || a === 'crouch2') || cfg.walkT && a === 'walk') return; act[a] = false; if (a === 'alt' && cfg.scopeH && !PHONE && (heldW(me) || {}).scope) me.zoom = 0; };
 // right-click: first zoom, second zoom, back to normal
@@ -85,7 +86,7 @@ function enterGame() { if (PHONE) { touchPlay(); Keys.full(); return; } grabMous
 document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === cv; for (const o of [act, isDown, keys]) Object.keys(o).forEach(k => { o[k] = false; }); trig = false;
     if (locked) { paused = false; $('menu').style.display = 'none'; $('hud').classList.remove('off'); } else if (G.phase !== 'menu' && G.phase !== 'end' && !paused && performance.now() - Keys.at < 1500) { grabMouse(5); }   // going full screen can drop the mouse for a moment
-    else if (G.phase !== 'menu' && G.phase !== 'end') { if (paused) return; paused = true; view = 'home'; leaving = false; closeBuy(); showMenu('pause'); }
+    else if (G.phase !== 'menu' && G.phase !== 'end') { if (paused) return; if (Chat.open) Chat.show(false); paused = true; view = 'home'; leaving = false; closeBuy(); showMenu('pause'); }
 });
 
 // ================================================================ loading, in small bites so the bar moves

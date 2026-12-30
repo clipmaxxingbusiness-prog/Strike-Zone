@@ -127,7 +127,7 @@ function heardShot(e) {
     bots.forEach(b => { if (!b.dead && b.squad !== e.squad && b.blind <= 0) { const d = flat(b, e); if (d < 26 + 12 * G.diff.sense) hear(b, e.x, e.z, .5 + d * .07, 1.5); } }); }
 function heardDefuse(e) { bots.forEach(b => { if (!b.dead && side(b) === 'T') { b.goalT = 0; b.lookAt = { x: e.x, z: e.z, t: 1.5, fast: true }; } }); }
 // somebody went down: friends close by turn to where it came from, and some go and settle it
-function noticeDeath(t, by) { if (!by || by === t) return; learn(t, by); for (const b of bots) if (!b.dead && b !== by && b.squad === t.squad && flat(b, t) < 24 && !b.tgt && smart(1.1)) b.tip = { x: by.x, z: by.z, at: time + rnd(.1, .4) / G.diff.sense, chase: smart(side(b) === 'T' && !G.bomb ? .35 : .6) }; }
+function noticeDeath(t, by) { if (!by || by === t || NET.client) return; learn(t, by); for (const b of bots) if (!b.dead && b !== by && b.squad === t.squad && flat(b, t) < 24 && !b.tgt && smart(1.1)) b.tip = { x: by.x, z: by.z, at: time + rnd(.1, .4) / G.diff.sense, chase: smart(side(b) === 'T' && !G.bomb ? .35 : .6) }; }
 // "one at the crates!": friends without a fight of their own look that way after a moment
 function callOut(b, o) { for (const m of bots) if (m !== b && !m.dead && m.squad === b.squad && !m.tgt && flat(m, o) < 32 && !(m.tip && m.tip.at > time) && !(m.know && time - m.know.t < 1.2) && smart(1)) m.tip = { x: o.x, z: o.z, at: time + rnd(.35, .9) / G.diff.sense, chase: flat(m, b) < 13 && smart(.35) }; }
 function lookAround(b) {
@@ -182,6 +182,7 @@ const edgeOf = b => (isDM() ? .85 : side(b) === 'CT' ? G.diff.edge * (MAP.edge |
 function hunt(b, p, r) { if (b.bomb && !G.bomb) b.chase = false; if (!b.chase || !b.lost || b.tgt) return null; if (b.lostT > 0) return null; if (b.lostT < -5 || flat(b, b.lost) < 2.2 || (p && flat(b.lost, p) > r)) { b.chase = false; return null; } return { x: b.lost.x, z: b.lost.z, r: 2, rush: true, look: b.lost }; }
 function decide(b) {
     if (isDM()) return dmDecide(b);
+    { const w = followGoal(b); if (w) return w; }
     if (premSaves(b)) { b.goalT = 1; return { x: SPAWN.CT.x, z: SPAWN.CT.z, r: 5, look: G.bomb }; }
     const s = side(b), B = G.bomb; b.goalT = rnd(.25, .5); { const h = helpMove(b); if (h) return h; }
     const holdAt = id => { if (!b.spot || b.spotId !== id || b.spotT <= 0) takeSpot(b, id); return { x: b.spot.x, z: b.spot.z, r: .5, look: b.spot.look }; };
