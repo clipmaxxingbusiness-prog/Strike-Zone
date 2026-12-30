@@ -222,13 +222,13 @@ function decide(b) {
         const loose = drops.find(d => d.kind === 'bomb'), mates = bots.filter(o => !o.dead && side(o) === 'T');
         if (loose) { const near = mates.sort((a, c) => flat(a, loose) - flat(c, loose)); if (near[0] === b || (near[1] === b && near.length > 2)) return { x: loose.x, z: loose.z, r: .3, rush: true }; }
         // if you carry the bomb, the bots follow you to whichever site you pick
-        if (me.bomb && !me.dead) { const s2 = SITES.find(q => flat(me, q) < 24); if (s2 && plan.site !== s2.id) { plan.site = s2.id; callSite(s2.id, 0); } }
-        const up = living('T').length, down = ents.filter(e => side(e) === 'T' && e.dead).length; if (!plan.switched && plan.moves < 2 && b.bomb && b !== me && down >= 2 && up >= 2 && G.t > 32 && G.t < 75 && flat(b, siteById(plan.site)) > 20 && smart(.05)) { plan.switched = true; callSite(plan.heat.A === plan.heat.B ? otherSite(plan.site) : cooler(), rnd(5, 9)); }
+        if (me.bomb && !me.dead) { const s2 = SITES.find(q => flat(me, q) < 24); if (s2 && plan.site !== s2.id) { plan.site = s2.id; if (plan.order) plan.order = s2.id; callSite(s2.id, 0, true); } }
+        const up = living('T').length, down = ents.filter(e => side(e) === 'T' && e.dead).length; if (!plan.order && !plan.switched && plan.moves < 2 && b.bomb && b !== me && down >= 2 && up >= 2 && G.t > 32 && G.t < 75 && flat(b, siteById(plan.site)) > 20 && smart(.05)) { plan.switched = true; callSite(plan.heat.A === plan.heat.B ? otherSite(plan.site) : cooler(), rnd(5, 9)); }
         const wait = beforeGo(b, RULES.roundTime - G.t); if (wait) return wait; const S = siteById(plan.site), leg = nextLeg(b, true); if (leg) return hunt(b, b, 12) || leg;
         if (b.bomb) { if (!b.plantAt || b.plantAt.id !== S.id) { for (let i = 0; i < 40; i++) { const x = S.x + rnd(-S.w / 2 + .8, S.w / 2 - .8), z = S.z + rnd(-S.d / 2 + .8, S.d / 2 - .8); if (walkable(x, z) && Math.abs(heightAt(x, z) - S.y) < .3) { b.plantAt = { x, z, id: S.id }; break; } } } return { x: b.plantAt.x, z: b.plantAt.z, r: .5, act: 'plant' }; }
         return hunt(b, S, 18) || holdAt(plan.site);
     }
-    const loose = drops.find(d => d.kind === 'bomb' && living('CT').some(c => flat(c, d) < 14 && sight(c, d.x, d.floor + .4, d.z))); if (loose && plan.alert === null && b.post !== 'mid') { const s2 = SITES.find(q => flat(q, loose) < 13); if (s2 && b.post !== s2.id && Math.random() < .3) { b.post = s2.id; b.spot = null; } }
+    const loose = drops.find(d => d.kind === 'bomb' && living('CT').some(c => flat(c, d) < 14 && sight(c, d.x, d.floor + .4, d.z))); if (loose && plan.alert === null && b.post !== 'mid' && !b.ordered) { const s2 = SITES.find(q => flat(q, loose) < 13); if (s2 && b.post !== s2.id && Math.random() < .3) { b.post = s2.id; b.spot = null; } }
     { const m = defendMoves(b); if (m) return m; } { const S = SITES.find(q => q.id === b.post), h = hunt(b, S || { x: b.x, z: b.z }, 13); if (h) return h; }
     return holdAt(b.post || 'mid');
 }

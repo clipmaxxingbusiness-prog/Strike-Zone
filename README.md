@@ -17,7 +17,7 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 - **Play with friends:** up to 10 people, bots fill the empty places
 - **Agents, 699 skins, twenty cases, eighteen kinds of knives and 40 pairs of gloves**, paid with play money only
 - **Premier**: map bans, a rating with seven tiers, overtime, and bot lobbies with their own styles, buys and chat. XP and levels in every mode
-- **Chat** with your team and your opponents: bots answer, and your team follows orders like `rush b`, `4a 1b`, `follow me` or `drop`
+- **Chat** with your team and your opponents: bots talk back, and your team follows orders and callouts like `rush b`, `3 at a`, `wait`, `help me` or `drop`. Swearing can be switched off in the settings
 - **Market** to buy any skin directly, and an inventory in the pause menu to change skins during a match
 
 ## Controls (computer)
