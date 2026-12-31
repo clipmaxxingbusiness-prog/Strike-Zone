@@ -26,9 +26,10 @@ vec3 ambient(vec3 p,vec3 gn,vec3 n){vec3 q=volUV(p+gn*.42);vec4 a=texture(gi0,q)
 vec3 skyCol(vec3 d){float h=max(d.y,0.);vec3 c=mix(skyLo,skyHi,pow(h,.46));float s=max(dot(d,sunD),0.);c+=vec3(1.,.72,.42)*(pow(s,6.)*.16+pow(s,60.)*.30)*min(1.,sunC.r*.5);return c;}
 #if FX>1
 // follows a reflected ray through the last frame; returns colour and how sure it is
-vec4 trace(vec3 p,vec3 R){float t=.10+.035*ign(gl_FragCoord.xy+7.),hit=0.,lo=0.,hi=0.;vec2 hu=vec2(0.);for(int i=0;i<(FX>2?26:16);i++){if(hit<.5){vec4 c=pvp*vec4(p+R*t,1.);vec2 u=c.xy/c.w*.5+.5;if(c.w>.1&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){float z=pzp.x/(pzp.y-textureLod(histZ,u,0.).r*pzp.z),d=c.w-z;if(d>0.&&d<.25+t*.34){hit=1.;hu=u;hi=t;}}if(hit<.5){lo=t;t*=FX>2?1.28:1.48;}}}
+float trT=1e3;
+vec4 trace(vec3 p,vec3 R){trT=1e3;float t=.10+.035*ign(gl_FragCoord.xy+7.),hit=0.,lo=0.,hi=0.;vec2 hu=vec2(0.);for(int i=0;i<(FX>2?26:16);i++){if(hit<.5){vec4 c=pvp*vec4(p+R*t,1.);vec2 u=c.xy/c.w*.5+.5;if(c.w>.1&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){float z=pzp.x/(pzp.y-textureLod(histZ,u,0.).r*pzp.z),d=c.w-z;if(d>0.&&d<.25+t*.34){hit=1.;hu=u;hi=t;}}if(hit<.5){lo=t;t*=FX>2?1.28:1.48;}}}
  if(hit>.5)for(int i=0;i<5;i++){float m=(lo+hi)*.5;vec4 c=pvp*vec4(p+R*m,1.);vec2 u=c.xy/c.w*.5+.5;float z=pzp.x/(pzp.y-textureLod(histZ,u,0.).r*pzp.z);if(c.w>z){hi=m;hu=u;}else lo=m;}
- if(hit<.5)return vec4(0.);vec2 e=smoothstep(vec2(0.),vec2(.12),hu)*smoothstep(vec2(1.),vec2(.88),hu);return vec4(min(textureLod(histT,hu,0.).rgb,vec3(8.)),e.x*e.y*histOn);}
+ if(hit<.5)return vec4(0.);trT=hi;vec2 e=smoothstep(vec2(0.),vec2(.12),hu)*smoothstep(vec2(1.),vec2(.88),hu);return vec4(min(textureLod(histT,hu,0.).rgb,vec3(8.)),e.x*e.y*histOn);}
 #endif
 vec3 mirror(vec3 p,vec3 R,float rough,float gloss){
 #if FX>1
@@ -110,16 +111,23 @@ void main(){vec3 V=eye-wp;float L=length(V);V/=L;vec3 tint=pow(vc,vec3(.4545));
  g=dot(f,f)>.01?mix(slope(p-f*t0,now),slope(p-f*t1+.37,now),bl):slope(p,now*1.6);float df=1e3;if(FB.x>0.){vec2 a=FA.zw-FA.xy;df=length(p-FA.xy-a*clamp(dot(p-FA.xy,a)/dot(a,a),0.,1.));}
  float boil=exp(-df*.55);g*=(.13+.20*min(length(f)*.35,.6)+.95*boil)*(.30+.70*far);float ring=0.;
  for(int i=0;i<8;i++){if(RP[i].w<=0.)continue;vec2 d=p-RP[i].xy;float l=length(d)+1e-4,ag=RP[i].z,q=l-ag*1.25,k=RP[i].w*exp(-ag*1.7)*exp(-q*q*9.)*smoothstep(.0,.12,l);ring+=k;g+=d/l*cos(q*17.)*k*.85;}
+ vec2 gx=dFdx(g),gy=dFdy(g);float va=min(dot(gx,gx)+dot(gy,gy),4.);g/=1.+va*2.2;float rg=min(va*.5,.10);
  vec3 N=normalize(vec3(-g.x,1.,-g.y));float nv=clamp(dot(N,V),.02,1.),sh=shadow(wp,vec3(0.,1.,0.));vec3 am=ambient(wp,vec3(0.,1.,0.),vec3(0.,1.,0.));
  vec3 scat=vec3(.022,.080,.074)*tint*(am*1.15+sunC*sh*.26);float th=1.2,dv=.3,al=1.;vec3 bed=vec3(0.);
  if(ref>.5){vec2 uv=gl_FragCoord.xy/vec2(textureSize(scZ,0));float z=lz(gl_FragCoord.z),zb=lz(textureLod(scZ,uv,0.).r);th=max(0.,(zb-z)*L/z);dv=th*V.y;vec2 of=vec2(dot(vec3(N.x,0.,N.z),wr),dot(vec3(N.x,0.,N.z),wu))*min(th,1.3)*.42/max(L,.8);vec2 u2=clamp(uv+of,vec2(.002),vec2(.998));float z2=lz(textureLod(scZ,u2,0.).r);if(z2<z){u2=uv;z2=zb;}
   float t2=max(0.,(z2-z)*L/z);vec3 bp=eye-V*(z2*L/z);bed=min(textureLod(scT,u2,0.).rgb,vec3(6.));float c1=texture(noiseT,bp.xz*.21+now*.012).r,c2=texture(noiseT,bp.xz*.18-now*.011+.4).r,ca=pow(clamp(1.-abs(c1-c2)*9.,0.,1.),3.);bed*=.80+ca*(.35+1.9*sh)*exp(-t2*.55);vec3 ab=exp(-t2*vec3(2.1,.95,1.0)/max(tint,vec3(.5)));bed=bed*ab+scat*(1.-ab);}
  else{al=clamp(.62+.38*pow(1.-nv,3.),0.,1.);bed=scat*1.5;}
- vec3 R=reflect(-V,N);R.y=abs(R.y);vec3 e=textureLod(envT,R,mix(2.4,.9,far)).rgb;
+ vec3 R=reflect(-V,N);R.y=abs(R.y);vec3 e=textureLod(envT,R,mix(2.4,.9,far)+rg*18.).rgb;
 #if FX>1
- vec4 s=trace(wp+vec3(0.,.02,0.),R);e=mix(e,min(s.rgb,vec3(3.)),s.a*.85);
+ vec4 s=trace(wp+vec3(0.,.02,0.),R);e=mix(e,min(s.rgb,vec3(3.)),s.a*.85*(1.-rg*5.));
 #endif
- float F=.024+.976*pow(1.-nv,5.);vec3 c=mix(bed,e,clamp(F*1.12+.02,0.,1.));vec3 H=normalize(V+sunD);float nh=max(dot(N,H),0.),a2=mix(.0032,.0009,far),d=nh*nh*(a2-1.)+1.;c+=sunC*sh*min(a2/(d*d+1e-7)*.10,16.)*(F+.05);
+ // the waterfall hides what is behind it from the pool as well, and the pool shows it
+ if(FB.x>0.){vec2 a=FA.xy-p,d=FA.zw-FA.xy,q=vec2(-d.y,d.x);float dn=dot(R.xz,q),k=dot(a,q)/(abs(dn)<1e-4?1e-4:dn);if(k>0.){vec2 w=p+R.xz*k;float u=dot(w-FA.xy,d)/dot(d,d),y=wp.y+R.y*k,m=smoothstep(-.02,.02,u)*smoothstep(1.02,.98,u)*smoothstep(FB.x+.25,FB.x-.25,y);
+#if FX>1
+  if(trT<k-.35)m=0.;
+#endif
+  float l=length(d),s1=texture(noiseT,vec2(u*l*.42,.3-now*.05)).r*.6+texture(noiseT,vec2(u*l*1.15+.3,y*.05-now*.1)).r*.5;vec3 fc=mix(vec3(.07,.13,.14),vec3(.62,.72,.74),smoothstep(.42,.72,s1)*.75+.25*smoothstep(1.,0.,y))*(am*1.1+sunC*sh*.22);e=mix(e,fc,m);}}
+ float F=.024+.976*pow(1.-nv,5.);vec3 c=mix(bed,e,clamp(F*1.12+.02,0.,1.));vec3 H=normalize(V+sunD);float nh=max(dot(N,H),0.),a2=mix(.0032,.0009,far)+rg,d=nh*nh*(a2-1.)+1.;c+=sunC*sh*min(a2/(d*d+1e-7)*.10,16.)*(F+.05)/(1.+rg*60.);
  // foam: a lace at the banks and round legs, and churned white under the fall
  vec2 fp=p-f*(t0<.5?t0:t1)*.0;float n1=mix(texture(noiseT,(p-f*t0)*.62).g,texture(noiseT,(p-f*t1)*.62+.37).g,bl),n2=texture(noiseT,p*1.9+now*.021).g,ed=ref>.5?smoothstep(.02+.17*n1,.0,dv):0.,wv=.5+.5*sin(dv*62.-now*2.1+n1*7.);
  float fo=smoothstep(.52,.80,n1*.62+n2*.42+ed*(.26+.20*wv)-.06)*step(.001,ed)+smoothstep(.62,.88,n1*.62+n2*.40+boil*.62-.10)*smoothstep(3.4,.6,df)+smoothstep(.25,.7,ring)*.22*n2;fo=clamp(fo,0.,.92);
@@ -221,7 +229,7 @@ void main(){vec2 q=uv;vec2 px=1./vec2(textureSize(srcT,0));vec3 c=texture(srcT,q
  // a light pass over jagged edges that multisampling can't see
  vec3 lw=vec3(.3,.6,.1);float lm=log(dot(c,lw)+.05),ln=log(dot(texture(srcT,q-vec2(0.,px.y)).rgb,lw)+.05),ls=log(dot(texture(srcT,q+vec2(0.,px.y)).rgb,lw)+.05),le=log(dot(texture(srcT,q+vec2(px.x,0.)).rgb,lw)+.05),lo=log(dot(texture(srcT,q-vec2(px.x,0.)).rgb,lw)+.05);vec2 dr=vec2(ls-ln,lo-le);float mg=length(dr);if(mg>.30){dr=dr/mg*px;vec3 e=(texture(srcT,q+dr*.6).rgb+texture(srcT,q-dr*.6).rgb)*.5;c=mix(c,e,smoothstep(.30,1.2,mg)*.7);}
 #endif
- if(fx.z>0.){vec3 l=c*4.-texture(srcT,q+vec2(px.x,0.)).rgb-texture(srcT,q-vec2(px.x,0.)).rgb-texture(srcT,q+vec2(0.,px.y)).rgb-texture(srcT,q-vec2(0.,px.y)).rgb;c=max(c+clamp(l*fx.z,-.25,.25),0.);}
+ {vec3 a=texture(srcT,q+vec2(px.x,0.)).rgb,b=texture(srcT,q-vec2(px.x,0.)).rgb,d=texture(srcT,q+vec2(0.,px.y)).rgb,e=texture(srcT,q-vec2(0.,px.y)).rgb,hi=max(max(a,b),max(d,e)),lo=min(min(a,b),min(d,e));c=min(c,hi*1.6+.12);if(fx.z>0.)c=clamp(c+clamp((c*4.-a-b-d-e)*fx.z,-.25,.25),min(c,lo)*.92,max(c,hi)*1.05);}
  if(fx.y>0.)c=mix(c,texture(srcB,q).rgb,fx.y);c*=gMix.x*(fx.w>0.?texture(expT,vec2(.5)).r:1.);c=aces(c*1.35);
  // colour mood of the map: shadows and highlights get their own tint
  float l=dot(c,vec3(.3,.59,.11));c=mix(c,c*gLift,(1.-smoothstep(0.,.55,l)));c=mix(c,c*gGain,smoothstep(.35,1.,l));c=mix(vec3(l),c,gMix.y);c=mix(c,c*c*(3.-2.*c),gMix.z);
