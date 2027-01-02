@@ -84,7 +84,7 @@ const ROUTINES = (() => {
         A().go(.22, 'wind', { s: 'drawknife', at: .15 }).cuts('cutL', 'cutR').go(.24, 'high').go(.11, 'low', { s: 'swish', at: .08 }).by(.20, { y: -.02 }).go(.26, 'up').flip(.30, 2, .68).turn(.26).stabs(2).turn(.26).pass(.14, .44).go(.26, 'away', { L: 'wind' }).go(.14, 'away', { L: 'cutR', s: 'swish', at: .1 }).go(.32, 'away', { L: 'face' }).pass(.26, .58, 2).go(.28, 'aim', { s: 'swish', at: .1 }).hold(.45).go(.26, 'side').ping(.21).wheel(2, .65).end(.6)];
     // ---------------------------------------------------------------- cleaver: dinner is ready
     const chop = a => { a.go(.26, { x: -.10, y: .075, z: .06, yaw: -.15, pitch: -.40, roll: .25 }); for (let i = 0; i < 5; i++) { a.go(.075, { x: -.105 - i * .012, y: .020, z: .09, yaw: -.18, pitch: -.72, roll: .25 }, { s: 'metal' }); a.go(.085, { x: -.105 - i * .012, y: .055, z: .08, yaw: -.18, pitch: -.52, roll: .25 }); } return a; };
-    P.knife_cleaver = [
+    P.knife_skeleton = [
         chop(A().go(.40, 'side', { s: 'drawknife', at: .3 }).hold(.6)).go(.28, 'up').flip(.28, 1, .66).go(.26, 'side').wipe(.9, .06, .17).go(.26, 'back', { tw: 1 }).hold(.6, -1).go(.26, 'up', { tw: -1 }).wheel(2, .8).go(.24, 'high').go(.12, 'low', { s: 'swish', at: .08 }).by(.22, { y: -.02 }).end(),
         chop(A().go(.28, 'up').twirl(2, .7).pass(.12, .46).go(.30, 'away', { L: 'side' }).go(.40, 'away', { L: { ...L0.side, ar: -.62 } }).pass(.24, .58, 1)).go(.26, 'side').ping(.16).go(.24, 'up').flip(.38, 2, .80).go(.26, 'close').hold(.5).end()];
     // ---------------------------------------------------------------- kunai: made for flying
@@ -96,26 +96,38 @@ const ROUTINES = (() => {
     P.knife_kris = [
         snake(A().go(.45, 'side', { s: 'drawknife', at: .3 }).hold(.6).go(.26, 'face')).go(.24, 'up').twirl(3, .8).flip(.28, 1, .62, 1).go(.28, 'side').wipe(1.0, .06, .22).go(.26, 'back', { tw: 1 }).hold(.6, -1).go(.24, 'up', { tw: -1 }).wheel(2, .65).go(.22, 'aim', { s: 'swish', at: .1 }).hold(.35).end(),
         A().go(.24, 'up').turn(.28).stabs(2).go(.24, 'ice').turn(.26).pass(.14, .44, 1, 1).go(.28, 'away', { L: 'up' }).go(.26, 'away', { L: { ...L0.up, aw: .2, ar: -.5 }, tw: .5 }).go(.26, 'away', { L: { ...L0.up, aw: -.3 }, tw: -.5 }).pass(.22, .54, 1, 2).go(.22, 'wind').cuts('cutL', 'cutR').go(.26, 'side').ping(.20).hold(.35).flip(.34, 2, .72).twirl(2, .5).end()];
-    // ---------------------------------------------------------------- sickle: hooks and circles
-    P.knife_sickle = [
+    // ---------------------------------------------------------------- gut hook: circles
+    P.knife_gut = [
         A().go(.42, 'side', { s: 'drawknife', at: .3 }).hold(.6).go(.24, 'up').wheel(3, 1.0).go(.24, 'wind').cuts('cutL').go(.20, 'cutL').cuts('cutR', 'cutL').go(.30, 'up').flip(.30, 1, .68).go(.26, 'back', { tw: 1 }).hold(.65, -1).go(.26, 'up', { tw: -1 }).turn(.32).go(.26, 'wind').cuts('cutL').go(.26, 'up').turn(.28).end(),
         A().go(.26, 'up').wheel(-2, .7).behind().go(.50, 'away', { L: { ...L0.side, ar: -.62 } }).go(.24, 'away', { L: 'wind' }).go(.15, 'away', { L: 'cutR', s: 'swish', at: .1 }).go(.30, 'away', { L: 'up' }).pass(.26, .58, 1).go(.26, 'side').wipe(.9, .06, .14).go(.24, 'high').go(.12, 'low', { s: 'swish', at: .08 }).by(.20, { y: -.02 }).go(.26, 'up').wheel(4, 1.05).go(.24, 'close').hold(.4).end()];
-    // ---------------------------------------------------------------- hatchet: throw it, catch it, bury it
-    P.knife_hatchet = [
+    // ---------------------------------------------------------------- survival knife: throw it, catch it, bury it
+    P.knife_survival = [
         A().go(.30, 'up').flip(.30, 1, .70).go(.30, 'side').hold(.6).go(.26, 'high').go(.12, 'low', { s: 'swish', at: .08 }).by(.20, { y: -.02 }).go(.30, 'up').wheel(2, .85).flip(.40, 2, .86).go(.28, 'back', { tw: 1 }).hold(.6, -1).go(.26, 'up', { tw: -1 }).twirl(2, .7).end(),
         A().go(.26, 'wind').cuts('cutL', 'cutR').go(.26, 'up').pass(.18, .54, 1).go(.30, 'away', { L: 'up' }).flip(.28, 1, .66).go(.26, 'away', { L: 'side' }).go(.40, 'away', { L: { ...L0.side, ar: -.62 } }).pass(.30, .64, 2).go(.28, 'side').ping(.16).hold(.3).twirl(-2, .7).go(.26, 'high').go(.12, 'aim', { s: 'swish', at: .08 }).hold(.35).end()];
-    // ---------------------------------------------------------------- cutlass: a duel with nobody
-    P.knife_cutlass = [
+    // ---------------------------------------------------------------- stiletto: a duel with nobody
+    P.knife_stiletto = [
         A().go(.55, { x: -.09, y: .10, z: -.03, yaw: .12, pitch: .40, roll: .05 }, { s: 'drawknife', at: .4 }).hold(.5, .5).go(.16, 'cutR', { s: 'swish', at: .1 }).by(.25, { x: .02, y: -.02 }).go(.30, 'side').hold(.55).wipe(1.0, .07, .25).go(.24, 'wind').cuts('cutL', 'cutR', 'cutL').go(.26, 'aim', { s: 'swish', at: .1 }).hold(.30).go(.10, { ...N0.aim, z: .20 }, { s: 'swish' }).go(.22, 'aim').go(.30, 'up').wheel(2, .75).end(.6),
         A().go(.26, 'up').wheel(2, .7).go(.22, 'wind').cuts('cutL').pass(.16, .50, 1).go(.24, 'away', { L: 'wind' }).go(.15, 'away', { L: 'cutR', s: 'swish', at: .1 }).go(.20, 'away', { L: 'cutL', s: 'swish', at: .1 }).go(.32, 'away', { L: 'aim' }).go(.35, 'away', { L: 'side' }).pass(.28, .62, 1).go(.28, 'back', { tw: 1 }).hold(.55, -1).go(.26, 'up', { tw: -1 }).twirl(1, .4).flip(.34, 1, .74).go(.30, { x: -.09, y: .10, z: -.03, yaw: .12, pitch: .40, roll: .05 }).hold(.4, .5).end(.6)];
     // ---------------------------------------------------------------- slide: click, click, click
     P.knife_slide = [
         A({ fo: 1 }).go(.30, 'side').hold(.4).click(-1).hold(.22).click(1).hold(.22).click(-1).go(.24, 'up').flip(.24, 2, .58).click(1).go(.24, 'face').wipe(.6, .06, .14).go(.22, 'up').click(-1).twirl(3, .6).click(1).go(.24, 'back', { tw: 1 }).hold(.5, -1).go(.24, 'up', { tw: -1 }).flip(.28, 1, .62).end(),
         A({ fo: 1 }).go(.24, 'up').click(-1).by(.10, {}).click(1).by(.10, {}).click(-1).pass(.14, .42, 2).go(.26, 'away', { L: 'up' }).click(1).go(.45, 'away', { L: 'side' }).go(.10, 'away').click(-1).pass(.20, .50, 3).go(.22, 'aim').click(1).hold(.40).go(.24, 'side').ping(.13).go(.22, 'up').wheel(3, .75).turn(.24).stabs(1).turn(.24).end()];
-    // ---------------------------------------------------------------- machete: through the undergrowth
-    P.knife_machete = [
+    // ---------------------------------------------------------------- bowie: through the undergrowth
+    P.knife_bowie = [
         A().go(.42, 'side', { s: 'drawknife', at: .3 }).hold(.6).go(.26, 'wind').cuts('cutL', 'cutR', 'cutL', 'cutR').go(.32, 'up').flip(.28, 1, .70).go(.28, 'side').wipe(1.1, .06, .24).go(.26, 'back', { tw: 1 }).hold(.6, -1).go(.26, 'up', { tw: -1 }).go(.24, 'high').go(.12, 'low', { s: 'swish', at: .08 }).by(.20, { y: -.02 }).end(),
         A().go(.28, 'up').wheel(2, .85).behind().go(.24, 'away', { L: 'wind' }).go(.16, 'away', { L: 'cutR', s: 'swish', at: .1 }).go(.40, 'away', { L: 'side' }).pass(.28, .64, 1).turn(.34).stabs(2).turn(.32).go(.28, 'side').ping(.23).hold(.35).twirl(1, .45).flip(.36, 1, .78).go(.24, 'close').hold(.4).end()];
+    // ---------------------------------------------------------------- flip: open, shut, open
+    P.knife_flip = [
+        A({ fo: 1 }).go(.30, 'side').hold(.4).go(.20, 'up').by(.22, { roll: -.45 }, { fo: -1, c: .35, s: 'metal' }).by(.14, {}).by(.14, { roll: .55, y: .02 }, { fo: 1, c: .1, s: 'swish' }).s('metal', -.02).go(.24, 'up').flip(.24, 1, .58).go(.24, 'face').wipe(.7, .06, .15).go(.24, 'up').twirl(3, .7).go(.26, 'back', { tw: 1 }).hold(.55, -1).go(.24, 'up', { tw: -1 }).by(.20, { roll: -.4 }, { fo: -1, c: .35, s: 'metal' }).by(.14, { roll: .5 }, { fo: 1, c: .1, s: 'swish' }).end(),
+        A({ fo: 1 }).go(.26, 'up').by(.20, { roll: -.45 }, { fo: -1, c: .35, s: 'metal' }).pass(.16, .46, 2).go(.26, 'away', { L: 'up' }).go(.16, 'away', { fo: 1, s: 'swish' }).go(.40, 'away', { L: 'side' }).pass(.20, .52, 2).go(.20, 'wind').cuts('cutL', 'cutR').go(.26, 'side').ping(.15).hold(.3).flip(.32, 2, .70).turn(.26).stabs(1).turn(.26).end()];
+    // ---------------------------------------------------------------- fillet: long slow strokes
+    P.knife_fillet = [
+        A().go(.42, 'side', { s: 'drawknife', at: .3 }).hold(.6).wipe(1.2, .06, .26).ping(.24).go(.26, 'up').twirl(2, .7).go(.24, 'wind').cuts('cutL', 'cutR').go(.26, 'back', { tw: 1 }).hold(.6, -1).go(.24, 'up', { tw: -1 }).flip(.30, 1, .68).go(.24, 'close').hold(.4).end(),
+        A().go(.26, 'up').wheel(2, .75).pass(.16, .48, 1).go(.28, 'away', { L: 'face' }).go(.36, 'away', { L: 'side' }).pass(.24, .56, 1, 1).go(.22, 'aim', { s: 'swish', at: .1 }).hold(.35).go(.28, 'side').ping(.25).ping(.20).go(.22, 'up').flip(.36, 2, .78).twirl(-2, .6).end()];
+    // ---------------------------------------------------------------- cord: rough and quick
+    P.knife_cord = [
+        A().go(.32, 'up', { s: 'drawknife', at: .2 }).flip(.26, 1, .62).turn().stabs(2).turn().go(.30, 'side').hold(.55).go(.24, 'up').wheel(3, .9).go(.22, 'wind').cuts('cutL', 'cutR', 'cutL').go(.28, 'back', { tw: 1 }).hold(.55, -1).go(.24, 'up', { tw: -1 }).twirl(2, .6).end(),
+        A().go(.26, 'up').behind().go(.24, 'away', { L: 'wind' }).go(.15, 'away', { L: 'cutR', s: 'swish', at: .1 }).go(.30, 'away', { L: 'up' }).pass(.22, .54, 2).go(.28, 'side').wipe(.8, .06, .19).ping(.19).go(.22, 'up').flip(.34, 2, .74, 1).go(.22, 'aim', { s: 'swish', at: .1 }).hold(.4).end()];
     // ---------------------------------------------------------------- trench knife: fists first
     const jab = (a, n) => { for (let i = 0; i < n; i++) { a.go(.09, { x: -.12 - i * .02, y: .045, z: .19, yaw: -.15, pitch: -.55, roll: .15 }, { s: 'swish' }); a.go(.17, { x: -.08, y: .040, z: -.02, yaw: -.05, pitch: -.15, roll: .25 }); } return a; };
     P.knife_trench = [

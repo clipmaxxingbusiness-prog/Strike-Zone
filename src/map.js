@@ -129,7 +129,7 @@ function rayWorld(ox, oy, oz, dx, dy, dz, max = 200, skip = null) {
     HIT.t = best; HIT.s = s; HIT.out = out; HIT.n[0] = HIT.n[1] = HIT.n[2] = 0; if (axis === 3) { const x = ox + dx * best - (s.x0 + s.x1) / 2, z = oz + dz * best - (s.z0 + s.z1) / 2, l = Math.hypot(x, z) || 1; HIT.n[0] = x / l; HIT.n[2] = z / l; } else if (axis === 0) HIT.n[0] = -Math.sign(dx); else if (axis === 2) HIT.n[2] = -Math.sign(dz); else HIT.n[1] = dy < 0 ? 1 : -1; return best;
 }
 function clearLine(ax_, ay, az, bx, by, bz) { const dx = bx - ax_, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 1; return rayWorld(ax_, ay, az, dx / L, dy / L, dz / L, L) >= L - .05; }
-const solidAt = (x, y, z) => { for (const b of cellBoxes(x, z)) if (!b.clip && !b.veil && b.kind !== 'glass' && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1) return true; return false; };
+const solidAt = (x, y, z) => { for (const b of cellBoxes(x, z)) if (!b.clip && !b.veil && b.kind !== 'glass' && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y > b.y0 && y < b.y1 && (!b.round || Math.hypot(x - (b.x0 + b.x1) / 2, z - (b.z0 + b.z1) / 2) < (b.x1 - b.x0) / 2 * b.round)) return true; return false; };
 
 // lamps and sunlight bouncing off the ground, stored on a 1 m grid
 const lightLine = (a, b) => { const d = sub(b, a), L = len(d) || 1; if (rayWorld(...a, d[0] / L, d[1] / L, d[2] / L, L) >= L - .05) return true; return !!HIT.s && HIT.s.kind === 'glass' && rayWorld(...a, d[0] / L, d[1] / L, d[2] / L, L, HIT.s) >= L - .05; };

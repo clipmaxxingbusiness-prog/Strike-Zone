@@ -1,7 +1,7 @@
 // STRIKE ZONE — playing with friends, up to ten people. One device hosts: it runs the bots, the rounds, the bomb and the money.
 // The others follow: each moves and shoots for itself (so nothing feels late) and tells the host what it hit.
 'use strict';
-const NET_VER = 10, MAXP = 10, NET = { links: [], on: false, host: false, client: false, ghost: false, link: null, way: null, pal: '', code: '', state: 'off', note: '', palReady: false, flip: 0, nid: 0, opts: store.get('sz-net', { type: 'bomb', mode: 'versus', bots: 0, map: 'sahil', side: 'T', len: 'normal', diff: 'normal' }) };
+const NET_VER = 11, MAXP = 10, NET = { links: [], on: false, host: false, client: false, ghost: false, link: null, way: null, pal: '', code: '', state: 'off', note: '', palReady: false, flip: 0, nid: 0, opts: store.get('sz-net', { type: 'bomb', mode: 'versus', bots: 0, map: 'sahil', side: 'T', len: 'normal', diff: 'normal' }) };
 const me_ = store.get('sz-name', { name: '' }), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Friend';
 const SLOTS = ['primary', 'pistol', 'knife', 'zeus', 'nade', 'bomb'], NIDS = Object.keys(NADES), PHASES = ['menu', 'freeze', 'live', 'over', 'end'];

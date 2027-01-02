@@ -2,7 +2,7 @@
 'use strict';
 const Sound = (() => {
     let ac = null, master, duck, wet, bus = {}, muted = false, vol = { all: 1, guns: 1, steps: 1, amb: .6 }, live = 0, amb = null, loops = [], own = [], lastStep = 0, warm = null;
-    const MAXV = PHONE ? 24 : 60, HRTF = !PHONE, CACHE = new Map(), STEP = { sahil: 'sand', serpent: 'grass', frostport: 'snow', vigna: 'stone', depot: 'stone', brugg: 'stone', redrock: 'sand', lantern: 'stone', corvin: 'grass', transit: 'stone', palmera: 'sand' };
+    const MAXV = PHONE ? 24 : 60, HRTF = !PHONE, CACHE = new Map(), STEP = { sahil: 'sand', serpent: 'grass', frostport: 'snow', vigna: 'stone', depot: 'stone', brugg: 'stone', redrock: 'sand', lantern: 'stone', corvin: 'grass', transit: 'stone', palmera: 'sand', boneyard: 'sand', summit: 'snow' };
     // name: [loudness, how far it carries in metres, volume group, share of echo]
     const SPEC = {
         step: [.50, 7.5, 'steps', .025], splash: [.62, 10, 'steps', .06], horn: [.75, 34, 'fx', .3], rumble: [.95, 17, 'fx', .1], land: [.6, 7, 'steps', .04], hit: [.42, 0, 'fx', 0], headhit: [.50, 0, 'fx', 0], ouch: [.5, 5, 'fx', .05], die: [.75, 9, 'fx', .16], hitwall: [.5, 6, 'fx', .14], whiz: [.55, 0, 'fx', 0], beep: [.62, 13, 'fx', .22], planting: [.42, 8, 'fx', .1], planted: [.38, 0, 'ui', .1], defusing: [.55, 10, 'fx', .12], defused: [.6, 14, 'fx', .15], explosion: [1.5, 70, 'fx', .4], he: [1.25, 26, 'fx', .4], flash: [1.1, 20, 'fx', .4], smoke: [.7, 13, 'fx', .2], fizz: [.5, 10, 'fx', .1], ignite: [.85, 13, 'fx', .2], throw: [.4, 7, 'fx', .05], bounce: [.5, 9, 'fx', .16], clink: [.5, 9, 'fx', .16], pop: [.7, 12, 'fx', .2],

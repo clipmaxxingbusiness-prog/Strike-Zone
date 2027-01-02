@@ -12,10 +12,10 @@ Works in Chrome on a computer (mouse and keyboard) and on phones (touch controls
 - **Competitive:** the same rules against hard bots on a random map
 - **Deathmatch:** no teams, everybody against everybody
 - **Gun Ladder** (every kill gives you the next gun), **Hot Zone** (hold the moving ring) and **Moon Shots** (low gravity, sniper rifles)
-- **Eleven maps:** Sahil, Serpent, Frostport, Vigna, Depot, Brugg, Redrock, Lantern, Corvin, Transit and Palmera. Each has its own special area, such as a cargo ship to board, a hedge maze, a flooded cave or a train that runs right through
+- **Thirteen maps:** Sahil, Serpent, Frostport, Vigna, Depot, Brugg, Redrock, Lantern, Corvin, Transit, Palmera, Boneyard and Summit. Each has its own special area, such as a cargo ship to board, a hedge maze, a flooded cave or a train that runs right through
 - **Bots** in three difficulties that see, hear and warn each other
 - **Play with friends:** up to 10 people, bots fill the empty places
-- **Agents, 699 skins, twenty cases, eighteen kinds of knives and 40 pairs of gloves**, paid with play money only
+- **Agents, 711 skins, twenty cases, 21 kinds of knives and 40 pairs of gloves**, paid with play money only
 - **Premier**: map bans, a rating with seven tiers, overtime, and bot lobbies with their own styles, buys and chat. XP and levels in every mode
 - **Chat** with your team and your opponents: bots talk back, and your team follows orders and callouts like `rush b`, `3 at a`, `wait`, `help me` or `drop`. Swearing can be switched off in the settings
 - **Market** to buy any skin directly, and an inventory in the pause menu to change skins during a match

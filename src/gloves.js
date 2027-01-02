@@ -69,4 +69,16 @@ glove|Knight, Mercury|6|X|chrome|#1a2232,#e4ecf6,#7f90ac,#ffffff|.95|.08|#14181f
 glove|Highway, Hologram|6|X|holo|#ff8fd0,#8fb8ff,#8fffe0,#fff3a0|.6|.15|#16161e|highway
 glove|Cutoff, Ugly Mittens|6|Y|knit|#b3202c,#f6f1e6,#1f6a42,#e8b83a|0|.9|#1f6a42|cutoff
 glove|Knight, Fresh Snow|6|Y|snow|#1c4a8a,#5ca8d8,#ffffff,#d0f0ff|.6|.2|#e8eef4|knight
+knife|Flip, Night Shift|6|N|galaxy|#05060c,#1c2a5a,#6a4ac8,#cfe0ff|.7|.2|#101218|flip
+knife|Flip, Lemon Drop|6|K|candy|#ffe14a,#ffffff,#f2b01e|.4|.18|#2a2a1a|flip
+knife|Flip, Zebra Crossing|6|Z|leop|#f4f2ec,#d8d4c8,#8a8680,#151517|.4|.25|#151517|flip
+knife|Flip, Chrome Heart|6|X|chrome|#2a0a18,#ffc8dc,#d04a80,#ffffff|.85|.08|#1a0a12|flip
+knife|Fillet, Deep Water|6|V|astro|#03141e,#0f4a5a,#3ae0d0,#1f7fb0|.6|.18|#0c2a34|fillet
+knife|Fillet, Koi Pond|6|H|leaf|#0f2a3a,#1f5a6a,#ff7a3a,#ffd0a0|.55|.2|#3a2418|fillet
+knife|Fillet, Northern Light|6|Y|snow|#0a1a3a,#2fd08a,#b0ffe0,#7a5ae0|.75|.14|#e8ecf0|fillet
+knife|Fillet, Solo|6|E|wavef|#0c0a14,#2a1a3a,#ff5c3f,#ffd23d,#e0f0ff|.8|.15|#1a1420|fillet
+knife|Cord, Trail Mix|6|J|leaf|#3a2a14,#7a5a2a,#b8883a,#4a5a2a|.5|.3|#b08a4a|cord
+knife|Cord, Pit Crew|6|G|tread|#1a1a1e,#c4202c,#f0f0f0,#5a5a62|.8|.25|#c4202c|cord
+knife|Cord, Hex|6|L|moons|#120a24,#5a1f7a,#b04ae0,#e8c0ff|.75|.18|#6a2a8a|cord
+knife|Cord, Block Party|6|T|brick|#2fa84a,#ffcf1f,#e4302a,#2f6fe0|.2|.25|#ffcf1f|cord
 `;

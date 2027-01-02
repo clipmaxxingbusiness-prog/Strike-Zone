@@ -254,7 +254,7 @@ function startRound() {
     ['T', 'CT'].forEach(s => {
         const S = SPAWN[s], team = ents.filter(e => side(e) === s), order = team.map((_, i) => i).sort(() => Math.random() - .5);
         team.forEach((e, i) => {
-            if (e.dead) freshKit(e); e.hurtBy = null; e.blindBy = null; e.dead = false; e.rag = null; e.an = null; e.cr = 0; e.hp = 100; e.x = S.x + (order[i] - (team.length - 1) / 2) * 2.2; e.z = S.z + rnd(-.8, .8); e.y = 0; e.vy = e.vx = e.vz = 0; e.onGround = true; e.lift = 0; e.yaw = S.yaw; e.pitch = 0; e.bomb = false; e.work = null; e.bought = {}; e.reload = 0; e.cool = 0; e.heat = 0; e.shots = 0; e.punchP = e.punchY = 0; e.zoom = 0; e.hitFlash = 0; e.muzzle = 0; e.blind = 0; e.thr = 0; e.pin = 0;
+            if (e.dead) freshKit(e); e.hurtBy = null; e.blindBy = null; e.dead = false; e.rag = null; e.an = null; e.cr = 0; e.hp = 100; e.x = S.x + (order[i] - (team.length - 1) / 2) * 2.2; e.z = S.z + rnd(-.8, .8); e.y = S.y || 0; e.vy = e.vx = e.vz = 0; e.onGround = true; e.lift = 0; e.yaw = S.yaw; e.pitch = 0; e.bomb = false; e.work = null; e.bought = {}; e.reload = 0; e.cool = 0; e.heat = 0; e.shots = 0; e.punchP = e.punchY = 0; e.zoom = 0; e.hitFlash = 0; e.muzzle = 0; e.blind = 0; e.thr = 0; e.pin = 0;
             for (const g of Object.values(e.guns)) if (g) { g.ammo = WEAPONS[g.id].mag || 0; g.reserve = WEAPONS[g.id].reserve || 0; } e.slot = bestSlot(e); e.last = 'knife';
         });
     });

@@ -83,6 +83,7 @@ void main(){vec3 T,B,an=abs(vn),dx=dFdx(wp),dy=dFdy(wp);int li=int(ly+.5);float 
  // rust grows over bare and painted metal without ever repeating
  if(rust>0.&&(is(6.)||is(12.)||is(27.))){float q=texture(noiseT,uv*sc[li]*.19+.31).r*.52+texture(noiseT,uv*sc[li]*.83+.7).g*.30+texture(noiseT,uv*sc[li]*2.9+.2).g*.18+.10*(1.-ao)+.06*smoothstep(1.,0.,wp.y)-.05*wp.y*.08;float k=smoothstep(.715-.13*rust,.75-.13*rust,q),h=smoothstep(.62-.13*rust,.73-.13*rust,q);vec3 rc=mix(vec3(.050,.022,.012),vec3(.165,.062,.024),mic)*(.55+.8*mid);alb=mix(alb*mix(vec3(1.),vec3(.82,.66,.52),h*.7),rc,k);rough=mix(rough,.92,k);metal*=1.-k;}
  if(moss>0.&&!wat&&!leaf&&!is(18.)&&!is(13.)){float k=smoothstep(.25,.95,gn.y)*(is(19.)?.0:.72)+wall*smoothstep(1.3,0.,wp.y)*.55;float mn=texture(noiseT,wp.xz*.13+wp.y*.17).r,g=moss*k*smoothstep(.42,.60,mn+.14*(1.-a.a));alb=mix(alb,mix(vec3(.030,.048,.008),vec3(.095,.135,.026),mic)*(.7+.6*mid),g);rough=mix(rough,.96,g);}
+ if(moss<0.&&is(20.))alb=vec3(dot(alb,vec3(.30,.59,.11)))*vec3(.94,.98,1.06);
  if(moss<0.&&!wat&&!is(9.)&&!leaf&&!is(13.)){float mn=texture(noiseT,wp.xz*.09+wp.y*.13).r,k=smoothstep(.45,.9,gn.y)*smoothstep(.20,.40,mn+.12*mic+.10*(1.-a.a))+wall*smoothstep(.55,0.,wp.y+mn*.5-.25)*.8;k=clamp(k,0.,.97);float f1=texture(noiseT,wp.xz*.9).g,f2=texture(noiseT,wp.xz*.9+.004).g;alb=mix(alb,vec3(.70,.76,.84)*(.90+.14*mic),k);N=normalize(mix(N,gn+vec3(f1-f2,0.,f2-f1)*.9+vec3(mic-.5,0.,mid-.5)*.12,k*.85));rough=mix(rough,.62+.3*f1,k);metal*=1.-k;ao=mix(ao,1.,k);}
  float gloss=0.;
  // puddles and damp ground
